@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 44" width="72" height="44" role="img" aria-label="LCARS Compact Header Elbow">
+  <style>svg { color: #FF9C33; }</style>
+  <path fill="currentColor" d="M 0 22 A 22 22 0 0 1 22 0 L 72 0 L 72 16 L 48 16 A 12 12 0 0 0 36 28 L 36 44 L 0 44 Z" />
+</svg>

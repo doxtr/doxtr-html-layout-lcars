@@ -1,0 +1,21 @@
+{%- extends "layout.html" -%}
+{% set title = _('Search') %}
+
+{% block body %}
+<div class="doxtr-lcars-hud-panel doxtr-search-page" role="region" aria-label="Documentation search">
+  <div class="doxtr-lcars-panel-tag">LCARS 47 // INDEX SEARCH</div>
+  <h1>Documentation Search</h1>
+  <p>Press <kbd>/</kbd> anywhere or open the LCARS search terminal to query every section across this documentation.</p>
+  <p>
+    <button type="button" class="doxtr-lcars-action-btn" data-doxtr-open-search>
+      Open LCARS Search
+    </button>
+  </p>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const trigger = document.querySelector("[data-doxtr-open-search]");
+  if (trigger) trigger.click();
+});
+</script>
+{% endblock %}

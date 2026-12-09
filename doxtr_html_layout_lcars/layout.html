@@ -1,0 +1,9 @@
+{%- extends "doxtr_html_layout_core/layout.html" -%}
+
+{%- block body_tag %}<body class="doxtr-body doxtr-lcars-body" data-doxtr-brand="{{ doxtr_active_brand|default('core')|e }}" data-lcars-bezel="{{ 'true' if theme_lcars_bezel|default(true)|tobool else 'false' }}" data-lcars-palette="{{ theme_lcars_palette|default('classic')|e }}" data-lcars-red-alert="{{ 'true' if theme_enable_red_alert|default(true)|tobool else 'false' }}">{% endblock -%}
+
+{%- block footer %}
+{{ super() }}
+{% include "partials/search_modal.html" %}
+{% include "partials/lightbox.html" %}
+{% endblock -%}

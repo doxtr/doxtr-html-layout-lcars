@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 16" width="640" height="16" role="img" aria-label="LCARS Segmented Rule Divider">
+  <!-- Left pill cap -->
+  <path fill="#FF9C33" d="M 8 0 L 22 0 L 22 16 L 8 16 A 8 8 0 0 1 8 0 Z" />
+  <!-- Segment 2: Lilac -->
+  <rect x="26" y="0" width="84" height="16" fill="#CC99FF" />
+  <!-- Segment 3: Main Amber Span -->
+  <rect x="114" y="0" width="336" height="16" fill="#FF9C33" />
+  <!-- Segment 4: Ice Blue -->
+  <rect x="454" y="0" width="96" height="16" fill="#7FB8FF" />
+  <!-- Segment 5: Peach -->
+  <rect x="554" y="0" width="52" height="16" fill="#FFCC99" />
+  <!-- Right pill cap -->
+  <path fill="#FF9C33" d="M 610 0 L 632 0 A 8 8 0 0 1 632 16 L 610 16 Z" />
+</svg>

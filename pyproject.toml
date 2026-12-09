@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "doxtr-html-layout-lcars"
+version = "0.1.0"
+description = "Star Trek PADD / LCARS HTML5 layout for Sphinx and Doxtr with Red Alert mode"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Jens Frey", email = "jens.frey@coffeecrew.org" },
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Framework :: Sphinx :: Extension",
+  "Framework :: Sphinx :: Theme",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Documentation :: Sphinx",
+]
+dependencies = [
+  "doxtr-theme-core>=0.8.0",
+  "doxtr-html-layout-core>=0.2.0",
+  "sphinx>=7.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/doxtr/doxtr-html-layout-lcars"
+Repository = "https://github.com/doxtr/doxtr-html-layout-lcars"
+Issues = "https://github.com/doxtr/doxtr-html-layout-lcars/issues"
+
+[project.entry-points."sphinx.html_themes"]
+doxtr_lcars = "doxtr_html_layout_lcars"
+doxtr_html_layout_lcars = "doxtr_html_layout_lcars"
+lcars = "doxtr_html_layout_lcars"
+
+[project.entry-points."doxtr.layouts"]
+html_lcars = "doxtr_html_layout_lcars"
+
+[tool.setuptools.packages.find]
+include = ["doxtr_html_layout_lcars*"]
+
+[tool.setuptools.package-data]
+doxtr_html_layout_lcars = [
+  "theme.conf",
+  "*.html",
+  "partials/*.html",
+  "static/*.css",
+  "static/*.js",
+  "static/svg/*.svg",
+]

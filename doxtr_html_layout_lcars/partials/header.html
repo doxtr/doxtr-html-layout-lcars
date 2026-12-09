@@ -1,0 +1,259 @@
+<header class="doxtr-header doxtr-lcars-header">
+  <div class="doxtr-lcars-hardware-bar" aria-hidden="true">
+    <span class="doxtr-lcars-hw-id">UFP // STARFLEET PADD TERMINAL</span>
+    <span class="doxtr-lcars-hw-sensors">
+      <span class="doxtr-lcars-hw-pill"></span>
+      <span class="doxtr-lcars-hw-led"></span>
+      <span class="doxtr-lcars-hw-status" data-doxtr-lcars-status>NOMINAL</span>
+    </span>
+  </div>
+
+  <div class="doxtr-lcars-top-frame">
+    <div class="doxtr-lcars-elbow-tl-wrap" aria-hidden="true">
+      <svg class="doxtr-lcars-elbow-svg doxtr-lcars-elbow-full" viewBox="0 0 280 96">
+        <path fill="currentColor" d="M 0 64 A 64 64 0 0 1 64 0 L 280 0 L 280 32 L 248 32 A 28 28 0 0 0 220 60 L 220 96 L 0 96 Z" />
+      </svg>
+      <svg class="doxtr-lcars-elbow-svg doxtr-lcars-elbow-mini" viewBox="0 0 72 44">
+        <path fill="currentColor" d="M 0 22 A 22 22 0 0 1 22 0 L 72 0 L 72 16 L 48 16 A 12 12 0 0 0 36 28 L 36 44 L 0 44 Z" />
+      </svg>
+      <span class="doxtr-lcars-elbow-code">LCARS 47</span>
+    </div>
+
+    <div class="doxtr-lcars-top-right">
+      <div class="doxtr-lcars-top-bars">
+        {# Theme author guidance: always render doxtr_header_title (from conf.py html_title / project) and never hardcode the theme's name. #}
+        <a
+          class="doxtr-brand-link doxtr-lcars-bar-brand"
+          href="{{ pathto(root_doc)|e }}"
+          {%- if doxtr_full_title and doxtr_full_title != doxtr_header_title %} title="{{ doxtr_full_title|e }}"{% endif -%}
+        >
+          {%- if doxtr_logo_light_url %}
+          <img
+            class="doxtr-brand-logo"
+            src="{{ doxtr_logo_light_url|e }}"
+            alt="{{ doxtr_logo_alt|default(doxtr_header_title)|e }}"
+            {%- if doxtr_logo_dark_url %}
+            data-doxtr-light-src="{{ doxtr_logo_light_url|e }}"
+            data-doxtr-dark-src="{{ doxtr_logo_dark_url|e }}"
+            {%- endif %}
+            {%- if doxtr_logo_auto_invert %}
+            data-doxtr-auto-invert="true"
+            {%- endif %}
+          />
+          {%- endif %}
+          <span class="doxtr-brand-name">{{ (doxtr_header_title or theme_brand_name or shorttitle)|e }}</span>
+        </a>
+        <div class="doxtr-lcars-bar-seg doxtr-lcars-bar-telemetry">
+          <span>{% if release %}REL {{ release|e }}{% else %}SYS-47{% endif %}</span>
+        </div>
+        <div class="doxtr-lcars-bar-cap" aria-hidden="true"></div>
+      </div>
+
+      <div class="doxtr-header-inner doxtr-lcars-toolbar">
+        <div class="doxtr-header-start">
+          <button
+            type="button"
+            class="doxtr-icon-btn doxtr-menu-btn"
+            data-doxtr-open-drawer
+            aria-controls="doxtr-mobile-drawer"
+            aria-label="Open navigation menu"
+          >
+            <span aria-hidden="true">&#9776;</span>
+          </button>
+          {%- if theme_show_nav|tobool and theme_show_sidebar_toggles|default(true)|tobool %}
+          <button
+            type="button"
+            class="doxtr-icon-btn doxtr-sidebar-toggle doxtr-sidebar-toggle-left"
+            data-doxtr-toggle-left-sidebar
+            aria-controls="doxtr-sidebar-left"
+            aria-expanded="true"
+            aria-label="Hide navigation sidebar"
+            title="Toggle navigation sidebar"
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/>
+              <rect class="doxtr-panel-pane" x="3.3" y="4.3" width="4.4" height="11.4"/>
+              <line x1="7.8" y1="3.5" x2="7.8" y2="16.5" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </button>
+          {%- endif %}
+        </div>
+
+        <nav
+          class="doxtr-top-links"
+          data-doxtr-top-nav
+          data-doxtr-nav-kind="{{ doxtr_top_nav_kind|default('chapter')|e }}"
+          aria-label="Top navigation"
+        >
+          <div class="doxtr-top-links-list" data-doxtr-top-nav-list>
+            <a
+              class="doxtr-top-nav-home{% if pagename == root_doc %} is-active{% endif %}"
+              href="{{ pathto(root_doc)|e }}"
+              {%- if pagename == root_doc %} aria-current="page"{% endif -%}
+            >Home</a>
+            {%- for item in doxtr_top_nav_items|default([]) %}
+            <a
+              class="doxtr-top-nav-item{% if item.active %} is-active{% endif %}"
+              data-doxtr-top-nav-item
+              href="{{ item.href|e }}"
+              {%- if item.external %} rel="noopener"{% endif -%}
+              {%- if item.current %} aria-current="page"{% elif item.active %} data-active="true"{% endif -%}
+            >{{ item.title|e }}</a>
+            {%- endfor %}
+            {%- if not theme_show_search_button|tobool %}
+            <a
+              class="doxtr-top-nav-item{% if pagename == 'search' %} is-active{% endif %}"
+              data-doxtr-top-nav-item
+              href="{{ pathto('search')|e }}"
+              {%- if pagename == 'search' %} aria-current="page"{% endif -%}
+            >Search</a>
+            {%- endif %}
+          </div>
+          <div class="doxtr-top-nav-more" data-doxtr-top-nav-more hidden>
+            <button
+              type="button"
+              class="doxtr-top-nav-more-btn"
+              data-doxtr-top-nav-more-btn
+              aria-expanded="false"
+              aria-haspopup="menu"
+              aria-controls="doxtr-top-nav-overflow-menu"
+              aria-label="More {{ 'parts' if doxtr_top_nav_kind == 'part' else 'chapters' }}"
+            >
+              <span>More</span>
+              <span class="doxtr-caret" aria-hidden="true">&#9662;</span>
+            </button>
+            <div
+              id="doxtr-top-nav-overflow-menu"
+              class="doxtr-top-nav-dropdown"
+              data-doxtr-top-nav-dropdown
+              role="menu"
+              hidden
+            ></div>
+          </div>
+        </nav>
+
+        <div class="doxtr-header-end">
+          {%- if theme_show_search_button|tobool %}
+          {%- set _search_key = theme_search_shortcut|default('/') %}
+          <button
+            type="button"
+            class="doxtr-search-trigger"
+            data-doxtr-open-search
+            data-doxtr-search-shortcut="{{ _search_key|e }}"
+            aria-controls="doxtr-search-modal"
+            aria-keyshortcuts="{{ _search_key|e }} Control+k"
+            aria-label="Open smart search"
+          >
+            <span class="doxtr-search-trigger-label">Search LCARS...</span>
+            <kbd class="doxtr-kbd">{{ _search_key|e }}</kbd>
+          </button>
+          {%- endif %}
+          {%- if doxtr_social_links %}
+          <div class="doxtr-social-menu" data-doxtr-social-menu>
+            <button
+              type="button"
+              class="doxtr-icon-btn doxtr-social-trigger"
+              data-doxtr-social-btn
+              aria-expanded="false"
+              aria-haspopup="menu"
+              aria-controls="doxtr-social-dropdown"
+              aria-label="Project & social links"
+              title="Project & social links"
+            >
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="15" cy="4.5" r="2.1"/>
+                <circle cx="4.5" cy="10" r="2.1"/>
+                <circle cx="15" cy="15.5" r="2.1"/>
+                <path d="m6.4 9 6.7-3.5M6.4 11l6.7 3.5"/>
+              </svg>
+              <span class="doxtr-social-caret" aria-hidden="true">&#9662;</span>
+            </button>
+            <div
+              id="doxtr-social-dropdown"
+              class="doxtr-social-dropdown"
+              data-doxtr-social-dropdown
+              role="menu"
+              hidden
+            >
+              {%- for item in doxtr_social_links %}
+              <a
+                class="doxtr-social-item"
+                role="menuitem"
+                href="{{ item.url|e }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                {%- if item.title and item.title != item.name %} title="{{ item.title|e }}"{% endif -%}
+              >
+                <span class="doxtr-social-item-icon" aria-hidden="true">{{ item.icon_svg|safe }}</span>
+                <span class="doxtr-social-item-label">{{ item.name|e }}</span>
+              </a>
+              {%- endfor %}
+            </div>
+          </div>
+          {%- endif %}
+          {%- if theme_show_full_width_toggle|default(true)|tobool %}
+          <button
+            type="button"
+            class="doxtr-icon-btn doxtr-width-toggle"
+            data-doxtr-width-toggle
+            aria-pressed="false"
+            aria-label="Switch to full screen width"
+            title="Toggle full screen width"
+          >
+            <svg class="doxtr-icon-expand" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 4v12M17.5 4v12M7.5 7 4.5 10l3 3M12.5 7l3 3-3 3M4.5 10h11"/>
+            </svg>
+            <svg class="doxtr-icon-compress" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 4v12M17.5 4v12M5 7l3 3-3 3M15 7l-3 3 3 3M2.5 10h5.5M12 10h5.5"/>
+            </svg>
+          </button>
+          {%- endif %}
+          {%- if theme_color_scheme_toggle|tobool %}
+          {%- set _theme_shortcut = theme_color_scheme_shortcut if theme_color_scheme_shortcut is defined else 't' %}
+          <button
+            type="button"
+            class="doxtr-icon-btn doxtr-theme-toggle"
+            data-doxtr-theme-toggle
+            {%- if _theme_shortcut %}
+            data-doxtr-theme-shortcut="{{ _theme_shortcut|e }}"
+            aria-keyshortcuts="{{ _theme_shortcut|e }}"
+            title="Toggle light / dark theme ({{ _theme_shortcut|e }})"
+            {%- else %}
+            title="Toggle light / dark theme"
+            {%- endif %}
+            aria-label="Toggle color theme"
+          >
+            <span data-doxtr-theme-icon aria-hidden="true">&#9680;</span>
+          </button>
+          {%- endif %}
+          {%- if theme_enable_red_alert|default(true)|tobool %}
+          <button
+            type="button"
+            class="doxtr-lcars-alert-btn"
+            data-doxtr-lcars-alert-toggle
+            aria-pressed="false"
+            title="Toggle Starfleet Red Alert (or type 'redalert')"
+          >Alert</button>
+          {%- endif %}
+          {%- if theme_show_toc|tobool and display_toc and theme_show_sidebar_toggles|default(true)|tobool %}
+          <button
+            type="button"
+            class="doxtr-icon-btn doxtr-sidebar-toggle doxtr-sidebar-toggle-right"
+            data-doxtr-toggle-right-sidebar
+            aria-controls="doxtr-sidebar-right"
+            aria-expanded="true"
+            aria-label="Hide on-this-page sidebar"
+            title="Toggle on-this-page sidebar"
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/>
+              <rect class="doxtr-panel-pane" x="12.3" y="4.3" width="4.4" height="11.4"/>
+              <line x1="12.2" y1="3.5" x2="12.2" y2="16.5" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </button>
+          {%- endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</header>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 96" width="216" height="96" role="img" aria-label="LCARS Bottom-Left Sweep Elbow">
+  <style>svg { color: #CC99FF; }</style>
+  <path fill="currentColor" d="M 0 0 L 156 0 L 156 36 A 28 28 0 0 0 184 64 L 216 64 L 216 96 L 64 96 A 64 64 0 0 1 0 32 Z" />
+</svg>

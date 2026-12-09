@@ -1,0 +1,38 @@
+<footer class="doxtr-footer doxtr-lcars-footer" role="contentinfo">
+  <div class="doxtr-lcars-bottom-frame">
+    <div class="doxtr-lcars-elbow-bl-wrap" aria-hidden="true">
+      <svg class="doxtr-lcars-elbow-svg doxtr-lcars-elbow-full" viewBox="0 0 280 96">
+        <path fill="currentColor" d="M 0 0 L 220 0 L 220 36 A 28 28 0 0 0 248 64 L 280 64 L 280 96 L 64 96 A 64 64 0 0 1 0 32 Z" />
+      </svg>
+      <svg class="doxtr-lcars-elbow-svg doxtr-lcars-elbow-mini" viewBox="0 0 72 44">
+        <path fill="currentColor" d="M 0 0 L 36 0 L 36 16 A 12 12 0 0 0 48 28 L 72 28 L 72 44 L 22 44 A 22 22 0 0 1 0 22 Z" />
+      </svg>
+      <span class="doxtr-lcars-elbow-bl-code">SPEC 47</span>
+    </div>
+
+    <div class="doxtr-lcars-bottom-right">
+      <div class="doxtr-footer-inner doxtr-lcars-footer-meta-row">
+        <p class="doxtr-footer-meta">
+          {%- if show_copyright and copyright %}
+          <span>&#169; {{ copyright|e }}.</span>
+          {%- endif %}
+          {%- if last_updated %}
+          <span>Last updated {{ last_updated|e }}.</span>
+          {%- endif %}
+          {%- if show_sphinx %}
+          <span>Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> {{ sphinx_version|e }}.</span>
+          {%- endif %}
+        </p>
+        {%- if doxtr_brand and doxtr_brand.footer_text %}
+        <p class="doxtr-footer-brand">{{ doxtr_brand.footer_text|e }}</p>
+        {%- endif %}
+      </div>
+
+      <div class="doxtr-lcars-bottom-bars" aria-hidden="true">
+        <div class="doxtr-lcars-bottom-seg-1">LCARS ACCESS // MULTI-TARGET DOCUMENTATION</div>
+        <div class="doxtr-lcars-bottom-seg-2">WCAG AA</div>
+        <div class="doxtr-lcars-bottom-cap">SEC-47</div>
+      </div>
+    </div>
+  </div>
+</footer>

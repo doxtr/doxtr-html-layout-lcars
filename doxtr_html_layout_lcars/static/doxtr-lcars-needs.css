@@ -1,0 +1,53 @@
+/* doxtr-html-layout-lcars: Brand-agnostic LCARS token overrides for sphinx-needs (unlayered, priority 875) */
+
+table.NEEDS_TABLE.NEEDS_TABLE,
+table.NEEDS_DATATABLES.NEEDS_DATATABLES,
+table.need.need.need {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+table.NEEDS_TABLE.NEEDS_TABLE thead th,
+table.NEEDS_DATATABLES.NEEDS_DATATABLES thead th {
+  background-color: var(--dd-primary);
+  color: var(--dd-on-primary, var(--dd-bg));
+  border-color: var(--dd-primary);
+  font-family: var(--dd-font-heading);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+table.NEEDS_TABLE.NEEDS_TABLE thead th p,
+table.NEEDS_DATATABLES.NEEDS_DATATABLES thead th p,
+table.NEEDS_TABLE.NEEDS_TABLE thead th a,
+table.NEEDS_DATATABLES.NEEDS_DATATABLES thead th a,
+table.NEEDS_TABLE.NEEDS_TABLE thead th a:hover,
+table.NEEDS_DATATABLES.NEEDS_DATATABLES thead th a:hover,
+table.NEEDS_DATATABLES.NEEDS_DATATABLES thead th button.needstable-sort {
+  color: var(--dd-on-primary, var(--dd-bg));
+}
+
+table.need.need.need {
+  border-inline-start: 8px solid var(--dd-primary);
+}
+
+div.needstable input.needstable-search-input,
+div.needstable select.needstable-page-size-select,
+div.needstable button,
+div.needstable details.needstable-columns > summary {
+  border-radius: 999px;
+}
+
+div.needstable input.needstable-search-input:focus-visible,
+div.needstable select.needstable-page-size-select:focus-visible,
+div.needstable button:focus-visible,
+div.needstable details.needstable-columns > summary:focus-visible {
+  outline: 2px solid var(--dd-accent);
+  outline-offset: 2px;
+}
+
+div.needstable button.needstable-button:hover:not(:disabled),
+div.needstable button.needstable-page:hover:not(:disabled),
+div.needstable details.needstable-columns > summary:hover {
+  border-color: var(--dd-primary);
+}
