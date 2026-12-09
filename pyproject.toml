@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "doxtr-html-layout-lcars"
-version = "0.1.0"
+version = "0.1.1"
 description = "Star Trek PADD / LCARS HTML5 layout for Sphinx and Doxtr with Red Alert mode"
 readme = "README.md"
 requires-python = ">=3.10"

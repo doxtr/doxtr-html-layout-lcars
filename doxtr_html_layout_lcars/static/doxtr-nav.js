@@ -12,7 +12,11 @@
         api.attachTopNavOverflow(navEl);
       });
       document.querySelectorAll("[data-doxtr-sidebar-nav]").forEach((navEl) => {
-        api.attachSidebarNav(navEl);
+        const isLcarsBody =
+          document.body && document.body.classList && document.body.classList.contains("doxtr-lcars-body");
+        const attrVal = typeof navEl.getAttribute === "function" ? navEl.getAttribute("data-nav-hide-sections") : null;
+        const hideSections = attrVal === "true" || (isLcarsBody && attrVal !== "false");
+        api.attachSidebarNav(navEl, { hideInPageSections: hideSections });
       });
     });
   }
@@ -318,6 +322,62 @@
     return null;
   }
 
+  function isInPageSectionHref(href) {
+    if (!href || typeof href !== "string") return false;
+    const trimmed = href.trim();
+    const hashIdx = trimmed.indexOf("#");
+    if (hashIdx < 0) return false;
+    const frag = trimmed.slice(hashIdx);
+    if (frag === "#" || frag.startsWith("#document-")) return false;
+    return true;
+  }
+
+  function removeElementNode(el) {
+    if (!el) return;
+    const parent = el.parentNode;
+    if (parent && typeof parent.removeChild === "function") {
+      parent.removeChild(el);
+      return;
+    }
+    if (typeof el.remove === "function") {
+      el.remove();
+      return;
+    }
+    if (parent && Array.isArray(parent.children)) {
+      const idx = parent.children.indexOf(el);
+      if (idx >= 0) parent.children.splice(idx, 1);
+      el.parentNode = null;
+    }
+  }
+
+  function pruneInPageSectionItems(navEl) {
+    if (!navEl || typeof navEl.querySelectorAll !== "function") return 0;
+    let removed = 0;
+    const items = Array.from(navEl.querySelectorAll("li"));
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      const li = items[i];
+      if (!li || !li.parentNode) continue;
+      const link = directChildByTag(li, "A");
+      const href = link && typeof link.getAttribute === "function" ? link.getAttribute("href") : "";
+      if (isInPageSectionHref(href)) {
+        removeElementNode(li);
+        removed += 1;
+      }
+    }
+    const uls = Array.from(navEl.querySelectorAll("ul"));
+    for (let i = uls.length - 1; i >= 0; i -= 1) {
+      const ul = uls[i];
+      if (!ul || !ul.parentNode) continue;
+      const hasLi = Array.from(ul.children || []).some(
+        (c) => c && String(c.tagName || "").toUpperCase() === "LI"
+      );
+      if (!hasLi) {
+        removeElementNode(ul);
+      }
+    }
+    return removed;
+  }
+
   function compareDomOrder(a, b) {
     if (a === b) return 0;
     if (a && typeof a.compareDocumentPosition === "function") {
@@ -348,6 +408,13 @@
     const loc = win.location || {};
     const currentPathname = normalizePathname(options.pathname || loc.pathname || "/");
     const currentOrigin = options.origin || loc.origin || "https://doxtr.local";
+
+    const hideInPageSections =
+      options.hideInPageSections === true ||
+      (typeof navEl.getAttribute === "function" && navEl.getAttribute("data-nav-hide-sections") === "true");
+    if (hideInPageSections) {
+      pruneInPageSectionItems(navEl);
+    }
 
     const listItems = Array.from(navEl.querySelectorAll("li"));
     const liToId = new Map();
@@ -981,6 +1048,8 @@
   return {
     normalizeExpandMode,
     extractInPageFragment,
+    isInPageSectionHref,
+    pruneInPageSectionItems,
     findActiveHeadingId,
     computeExpandedBranches,
     computeSidebarScrollTop,

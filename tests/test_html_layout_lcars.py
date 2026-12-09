@@ -188,3 +188,133 @@ html_theme_options = {"enable_red_alert": False, "lcars_bezel": False}
     assert "data-doxtr-lcars-alert-toggle" not in html
     assert 'data-lcars-bezel="false"' in html
     assert 'data-lcars-red-alert="false"' in html
+
+
+def test_lcars_sidebar_nav_collapse_boxes_and_titles_only(tmp_path: Path) -> None:
+    import doxtr_html_layout_lcars
+
+    assert doxtr_html_layout_lcars.__version__ == "0.1.1"
+
+    src = tmp_path / "src"
+    out = tmp_path / "out"
+    (src / "part_a").mkdir(parents=True)
+    (src / "part_b").mkdir(parents=True)
+
+    (src / "conf.py").write_text(
+        """
+extensions = ["doxtr_html_layout_lcars"]
+html_theme = "doxtr_lcars"
+project = "LCARS Nav Spec"
+""",
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        """
+LCARS Command Manual
+====================
+
+.. toctree::
+   :maxdepth: 2
+
+   part_a/index
+   part_b/index
+""",
+        encoding="utf-8",
+    )
+    (src / "part_a" / "index.rst").write_text(
+        """
+Operations
+==========
+
+.. toctree::
+   :maxdepth: 2
+
+   telemetry
+""",
+        encoding="utf-8",
+    )
+    (src / "part_a" / "telemetry.rst").write_text(
+        """
+Telemetry Systems
+=================
+
+Subspace Relay
+--------------
+
+Relay telemetry details.
+""",
+        encoding="utf-8",
+    )
+    (src / "part_b" / "index.rst").write_text(
+        """
+Defense Grid
+============
+
+.. toctree::
+   :maxdepth: 2
+
+   shields
+""",
+        encoding="utf-8",
+    )
+    (src / "part_b" / "shields.rst").write_text(
+        """
+Shield Protocols
+================
+
+Harmonic Modulation
+-------------------
+
+Shield modulation details.
+""",
+        encoding="utf-8",
+    )
+
+    _build_sphinx(src, out)
+
+    telemetry_html = (out / "part_a" / "telemetry.html").read_text(encoding="utf-8")
+    left_match = re.search(
+        r'<aside id="doxtr-sidebar-left"[^>]*>.*?</aside>',
+        telemetry_html,
+        flags=re.DOTALL,
+    )
+    right_match = re.search(
+        r'<aside id="doxtr-sidebar-right"[^>]*>.*?</aside>',
+        telemetry_html,
+        flags=re.DOTALL,
+    )
+    assert left_match is not None
+    assert right_match is not None
+
+    left_html = left_match.group(0)
+    right_html = right_match.group(0)
+
+    # Left sidebar shows top-level Parts + child pages only; sections belong in right TOC.
+    assert 'data-nav-hide-sections="true"' in left_html
+    assert "Operations" in left_html
+    assert "Defense Grid" in left_html
+    assert "Telemetry Systems" in left_html
+    assert "Subspace Relay" not in left_html
+    assert "Harmonic Modulation" not in left_html
+    assert "Subspace Relay" in right_html
+
+    # Non-current Part B must not be marked current so it starts collapsed.
+    part_b_li = re.search(
+        r'<li class="([^"]*)"><a[^>]*href="\.\./part_b/index\.html"',
+        left_html,
+    )
+    assert part_b_li is not None
+    assert "current" not in part_b_li.group(1).split()
+
+    css = (out / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
+    components_idx = css.index("@layer components {")
+    components_css = css[components_idx:]
+
+    assert 'nav.doxtr-nav[data-doxtr-sidebar-nav][data-nav-enhanced="true"] li[data-expanded="false"] > ul' in components_css
+    assert 'nav.doxtr-nav[data-doxtr-sidebar-nav]:not([data-nav-enhanced="true"])[data-nav-expand="current_subtree"] li:not(.current) > ul' in components_css
+    assert ".doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav > ul > li.toctree-l1" in components_css
+    assert ".doxtr-nav-chevron" in components_css
+    assert "display: inline-block;" in components_css
+    assert "line-height: 1;" in components_css
+    # Ensure dead @layer theme sidebar box rules are gone.
+    assert ".doxtr-lcars-nav" not in css[:components_idx]

@@ -732,3 +732,48 @@ test("attachSidebarNav honors current_subtree and all modes", () => {
   assert.equal(allCtx.ch2Li.dataset.expanded, "true");
   assert.equal(allCtx.partBLi.dataset.expanded, "true");
 });
+
+test("isInPageSectionHref detects section links while keeping document and top anchors", () => {
+  assert.equal(DoxtrNav.isInPageSectionHref("#sec-1-1"), true);
+  assert.equal(DoxtrNav.isInPageSectionHref("telemetry.html#subspace-relay"), true);
+  assert.equal(DoxtrNav.isInPageSectionHref("#"), false);
+  assert.equal(DoxtrNav.isInPageSectionHref("#document-telemetry"), false);
+  assert.equal(DoxtrNav.isInPageSectionHref("telemetry.html"), false);
+  assert.equal(DoxtrNav.isInPageSectionHref("../part_b/index.html"), false);
+  assert.equal(DoxtrNav.isInPageSectionHref(""), false);
+});
+
+test("attachSidebarNav and pruneInPageSectionItems drop section links while collapsing non-current parts", () => {
+  const ctx = buildSampleSidebarTree("current_subtree", {});
+  const ctrl = DoxtrNav.attachSidebarNav(ctx.navEl, {
+    document: ctx.doc,
+    window: ctx.fakeWindow,
+    hideInPageSections: true,
+  });
+
+  // Top-level parts remain, with only the current Part expanded and non-current Part collapsed
+  assert.equal(ctx.partALi.dataset.expanded, "true");
+  assert.notEqual(ctx.partALi.querySelector(".doxtr-nav-toggle"), null);
+  assert.equal(ctx.partBLi.dataset.expanded, "false");
+  assert.notEqual(ctx.partBLi.querySelector(".doxtr-nav-toggle"), null);
+
+  // In-page sections under Ch 1 and Ch 2 were pruned, leaving leaf chapters without toggles or empty ul wrappers
+  assert.equal(ctx.ch1Li.dataset.expanded, undefined);
+  assert.equal(ctx.ch1Li.querySelector(".doxtr-nav-toggle"), null);
+  assert.equal(ctx.ch1Li.querySelector("ul"), null);
+  assert.equal(ctx.ch2Li.dataset.expanded, undefined);
+  assert.equal(ctx.ch2Li.querySelector("ul"), null);
+  assert.equal(ctx.sec11Li.parentNode, null);
+  assert.equal(ctx.sec12Li.parentNode, null);
+
+  const hrefs = ctx.navEl.querySelectorAll("a").map((a) => a.getAttribute("href"));
+  assert.deepEqual(hrefs, ["index.html", "#", "ch2.html", "../part_b/index.html", "../part_b/ch3.html"]);
+  ctrl.destroy();
+
+  // Direct pruneInPageSectionItems invocation via data-nav-hide-sections="true" returns removed count
+  const attrCtx = buildSampleSidebarTree("current_subtree", {});
+  attrCtx.navEl.setAttribute("data-nav-hide-sections", "true");
+  const removed = DoxtrNav.pruneInPageSectionItems(attrCtx.navEl);
+  assert.equal(removed, 5);
+  assert.equal(DoxtrNav.pruneInPageSectionItems(attrCtx.navEl), 0);
+});

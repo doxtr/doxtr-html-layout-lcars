@@ -38,9 +38,10 @@
         class="doxtr-nav doxtr-lcars-nav"
         data-doxtr-sidebar-nav
         data-nav-expand="{{ doxtr_navigation_expand|default('current_subtree')|e }}"
+        data-nav-hide-sections="true"
         aria-label="Mobile documentation navigation"
       >
-        {{ toctree(maxdepth=theme_navigation_depth|int, collapse=False, includehidden=True) }}
+        {{ toctree(maxdepth=theme_navigation_depth|int, collapse=False, includehidden=True, titles_only=True) }}
       </nav>
     </div>
     <div class="doxtr-drawer-backdrop" data-doxtr-drawer-backdrop aria-hidden="true"></div>
