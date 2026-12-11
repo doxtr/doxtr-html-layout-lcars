@@ -15,13 +15,15 @@ from doxtr_theme_core import (
 )
 
 from .navigation import (
+    extract_active_chapter_toc,
     extract_top_nav_items,
     get_top_nav_kind,
     resolve_navigation_expand,
+    resolve_navigation_layout,
 )
 from .search_index import SearchIndexBuilder, extract_article_html
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +92,9 @@ def _on_builder_inited(app: Any) -> None:
         return
     if _has_sphinx_needs(app):
         app.add_css_file("doxtr-lcars-needs.css", priority=875)
-    app.add_js_file("doxtr-nav.js", priority=620)
+    if not getattr(app, "_doxtr_nav_js_added", False):
+        app.add_js_file("doxtr-nav.js", priority=610)
+        app._doxtr_nav_js_added = True
     app.add_js_file("doxtr-lightbox.js", priority=640)
     app.add_js_file("doxtr-search-index.js", priority=650)
     app.add_js_file("doxtr-search.js", priority=660)
@@ -107,12 +111,40 @@ def _inject_page_context(
     if not _is_lcars_theme_active(app):
         return
 
-    nav_expand = resolve_navigation_expand(
-        app.config,
-        context,
-        warn=lambda raw: _warn_invalid_expand(app, raw),
-    )
-    context["doxtr_navigation_expand"] = nav_expand
+    user_option_keys = getattr(app, "_doxtr_user_html_theme_option_keys", None)
+    if "doxtr_navigation_expand" not in context:
+        context["doxtr_navigation_expand"] = resolve_navigation_expand(
+            app.config,
+            context,
+            user_option_keys=user_option_keys,
+            warn=lambda raw: _warn_invalid_expand(app, raw),
+        )
+    if "doxtr_navigation_layout" not in context:
+        nav_layout = resolve_navigation_layout(
+            app.config,
+            context,
+            user_option_keys=user_option_keys,
+        )
+        context["doxtr_navigation_layout"] = nav_layout
+        if nav_layout == "split":
+            try:
+                nav_depth = int(context.get("theme_navigation_depth", 4) or 4)
+            except (TypeError, ValueError):
+                nav_depth = 4
+            split_info = extract_active_chapter_toc(app, pagename, context, maxdepth=nav_depth)
+            context["doxtr_split_toc_html"] = split_info["html"]
+            context["doxtr_split_toc_title"] = split_info["title"]
+            context["doxtr_split_toc_href"] = split_info["href"]
+            context["doxtr_split_toc_is_root_current"] = split_info["is_root_current"]
+            context["doxtr_has_right_sidebar"] = bool(split_info["has_items"]) or bool(
+                context.get("display_toc")
+            )
+        else:
+            context.setdefault("doxtr_split_toc_html", "")
+            context.setdefault("doxtr_split_toc_title", "")
+            context.setdefault("doxtr_split_toc_href", "")
+            context.setdefault("doxtr_split_toc_is_root_current", False)
+            context["doxtr_has_right_sidebar"] = bool(context.get("display_toc"))
     context["doxtr_top_nav_items"] = extract_top_nav_items(app, pagename, context)
     context["doxtr_top_nav_kind"] = get_top_nav_kind(app.config)
 
@@ -174,6 +206,7 @@ def setup(app: Any) -> dict[str, Any]:
         priority=100,
     )
     add_config_value_if_missing(app, "doxtr_navigation_expand", None, "html")
+    add_config_value_if_missing(app, "doxtr_navigation_layout", None, "html")
 
     app.add_html_theme("doxtr_lcars", str(THEME_DIR))
     app.add_html_theme("doxtr_html_layout_lcars", str(THEME_DIR))

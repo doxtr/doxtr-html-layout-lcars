@@ -41,7 +41,7 @@ jobs:
             pip install "git+https://github.com/doxtr/doxtr-html-layout-core-dev.git@main"
             pip install "git+https://github.com/doxtr/doxtr-theme-lcars-dev.git@main"
           else
-            pip install "doxtr-theme-core>=0.8.0" "doxtr-html-layout-core>=0.2.0"
+            pip install "doxtr-theme-core>=0.8.0" "doxtr-html-layout-core>=0.3.0"
           fi
           pip install --no-deps dist/*.whl
       - name: Run JS unit tests

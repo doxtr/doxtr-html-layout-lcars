@@ -370,6 +370,16 @@ test("computeExpandedBranches enforces current, current_subtree, and all expansi
     ["ch1", "part-a", "sec-1-1", "sec-1-2"]
   );
 
+  // Split-right landing page rootIsCurrent
+  assert.deepEqual(
+    [...DoxtrNav.computeExpandedBranches(nodes, "current_subtree", null, null, { rootIsCurrent: true })].sort(),
+    ["ch1", "ch2", "part-a", "part-b", "sec-1-1", "sec-1-2"]
+  );
+  assert.deepEqual(
+    [...DoxtrNav.computeExpandedBranches(nodes, "current", null, null, { rootIsCurrent: true })].sort(),
+    []
+  );
+
   // Mode "all": expands every parent branch in the entire tree
   assert.deepEqual(
     [...DoxtrNav.computeExpandedBranches(nodes, "all", "ch1", "ch1")].sort(),
@@ -731,6 +741,21 @@ test("attachSidebarNav honors current_subtree and all modes", () => {
   assert.equal(allCtx.sec12Li.dataset.expanded, "true");
   assert.equal(allCtx.ch2Li.dataset.expanded, "true");
   assert.equal(allCtx.partBLi.dataset.expanded, "true");
+
+  // Split left nav: only li.toctree-l1.current is present -> aria-current="location"
+  const splitDoc = makeSidebarNode("document");
+  splitDoc.createElement = (tag) => makeSidebarNode(tag);
+  const splitNav = makeSidebarNode("nav", { "data-doxtr-sidebar-nav": "", "data-nav-layout": "split" }, ["doxtr-nav"]);
+  const splitUl = makeSidebarNode("ul", {}, ["current"]);
+  const splitLi1 = makeSidebarNode("li", {}, ["toctree-l1", "current"]);
+  const splitA1 = makeSidebarNode("a", { href: "index.html" }, [], { textContent: "Bundled Ecosystem" });
+  splitLi1.appendChild(splitA1);
+  splitUl.appendChild(splitLi1);
+  splitNav.appendChild(splitUl);
+  splitDoc.appendChild(splitNav);
+  DoxtrNav.attachSidebarNav(splitNav, { document: splitDoc, window: { addEventListener() {}, removeEventListener() {}, location: { pathname: "/ecosystem/diagrams.html" } } });
+  assert.equal(splitA1.classList.contains("is-active"), true);
+  assert.equal(splitA1.getAttribute("aria-current"), "location");
 });
 
 test("isInPageSectionHref detects section links while keeping document and top anchors", () => {

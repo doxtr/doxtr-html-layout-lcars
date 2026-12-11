@@ -87,6 +87,7 @@ Shield Protocols
 
     index_html = (out / "index.html").read_text(encoding="utf-8")
     assert index_html.count("doxtr-lcars.css") == 1
+    assert index_html.count("doxtr-nav.js") == 1
     assert "doxtr-tokens.css" in index_html
     assert "doxtr-core.css" in index_html
     assert "doxtr-lcars.js" in index_html
@@ -99,7 +100,8 @@ Shield Protocols
     assert "data-doxtr-social-menu" in index_html
     assert "data-doxtr-lcars-alert-toggle" in index_html
     assert "doxtr-announcement" not in index_html
-    assert 'data-nav-expand="current_subtree"' in index_html
+    assert 'data-nav-expand="current"' in index_html
+    assert 'data-nav-layout="split"' in index_html
     assert 'viewBox="0 0 280 96"' in index_html
 
     lcars_css = (out / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
@@ -190,26 +192,27 @@ html_theme_options = {"enable_red_alert": False, "lcars_bezel": False}
     assert 'data-lcars-red-alert="false"' in html
 
 
-def test_lcars_sidebar_nav_collapse_boxes_and_titles_only(tmp_path: Path) -> None:
+def test_lcars_sidebar_nav_split_default_and_tree_override(tmp_path: Path) -> None:
     import doxtr_html_layout_lcars
 
-    assert doxtr_html_layout_lcars.__version__ == "0.1.1"
+    assert doxtr_html_layout_lcars.__version__ == "0.2.0"
 
-    src = tmp_path / "src"
-    out = tmp_path / "out"
-    (src / "part_a").mkdir(parents=True)
-    (src / "part_b").mkdir(parents=True)
-
-    (src / "conf.py").write_text(
-        """
+    def _create_lcars_site(name: str, conf_extra: str) -> tuple[Path, Path]:
+        src = tmp_path / f"{name}_src"
+        out = tmp_path / f"{name}_out"
+        (src / "part_a").mkdir(parents=True)
+        (src / "part_b").mkdir(parents=True)
+        (src / "conf.py").write_text(
+            f"""
 extensions = ["doxtr_html_layout_lcars"]
 html_theme = "doxtr_lcars"
 project = "LCARS Nav Spec"
+{conf_extra}
 """,
-        encoding="utf-8",
-    )
-    (src / "index.rst").write_text(
-        """
+            encoding="utf-8",
+        )
+        (src / "index.rst").write_text(
+            """
 LCARS Command Manual
 ====================
 
@@ -219,10 +222,10 @@ LCARS Command Manual
    part_a/index
    part_b/index
 """,
-        encoding="utf-8",
-    )
-    (src / "part_a" / "index.rst").write_text(
-        """
+            encoding="utf-8",
+        )
+        (src / "part_a" / "index.rst").write_text(
+            """
 Operations
 ==========
 
@@ -231,10 +234,10 @@ Operations
 
    telemetry
 """,
-        encoding="utf-8",
-    )
-    (src / "part_a" / "telemetry.rst").write_text(
-        """
+            encoding="utf-8",
+        )
+        (src / "part_a" / "telemetry.rst").write_text(
+            """
 Telemetry Systems
 =================
 
@@ -243,10 +246,10 @@ Subspace Relay
 
 Relay telemetry details.
 """,
-        encoding="utf-8",
-    )
-    (src / "part_b" / "index.rst").write_text(
-        """
+            encoding="utf-8",
+        )
+        (src / "part_b" / "index.rst").write_text(
+            """
 Defense Grid
 ============
 
@@ -255,10 +258,10 @@ Defense Grid
 
    shields
 """,
-        encoding="utf-8",
-    )
-    (src / "part_b" / "shields.rst").write_text(
-        """
+            encoding="utf-8",
+        )
+        (src / "part_b" / "shields.rst").write_text(
+            """
 Shield Protocols
 ================
 
@@ -267,52 +270,66 @@ Harmonic Modulation
 
 Shield modulation details.
 """,
-        encoding="utf-8",
-    )
+            encoding="utf-8",
+        )
+        _build_sphinx(src, out)
+        return src, out
 
-    _build_sphinx(src, out)
-
-    telemetry_html = (out / "part_a" / "telemetry.html").read_text(encoding="utf-8")
-    left_match = re.search(
-        r'<aside id="doxtr-sidebar-left"[^>]*>.*?</aside>',
-        telemetry_html,
-        flags=re.DOTALL,
-    )
-    right_match = re.search(
-        r'<aside id="doxtr-sidebar-right"[^>]*>.*?</aside>',
-        telemetry_html,
-        flags=re.DOTALL,
-    )
-    assert left_match is not None
-    assert right_match is not None
+    # 1. Default LCARS mode: navigation_layout="split" + navigation_expand="current"
+    _, out_split = _create_lcars_site("split", "")
+    part_a_idx = (out_split / "part_a" / "index.html").read_text(encoding="utf-8")
+    telemetry_html = (out_split / "part_a" / "telemetry.html").read_text(encoding="utf-8")
+    left_match = re.search(r'<aside id="doxtr-sidebar-left"[^>]*>.*?</aside>', telemetry_html, flags=re.DOTALL)
+    right_match = re.search(r'<aside id="doxtr-sidebar-right"[^>]*>.*?</aside>', telemetry_html, flags=re.DOTALL)
+    assert left_match is not None and right_match is not None
 
     left_html = left_match.group(0)
     right_html = right_match.group(0)
 
-    # Left sidebar shows top-level Parts + child pages only; sections belong in right TOC.
-    assert 'data-nav-hide-sections="true"' in left_html
+    # Left sidebar in default split mode renders top-most Parts/Chapters ONLY and highlights Operations
+    assert 'data-nav-layout="split"' in left_html
+    assert 'data-nav-expand="current"' in left_html
     assert "Operations" in left_html
     assert "Defense Grid" in left_html
-    assert "Telemetry Systems" in left_html
+    assert "Telemetry Systems" not in left_html
     assert "Subspace Relay" not in left_html
-    assert "Harmonic Modulation" not in left_html
+    part_a_li = re.search(r'<li class="([^"]*)"><a[^>]*href="index\.html"', left_html)
+    assert part_a_li is not None and "current" in part_a_li.group(1).split()
+    part_b_li = re.search(r'<li class="([^"]*)"><a[^>]*href="\.\./part_b/index\.html"', left_html)
+    assert part_b_li is not None and "current" not in part_b_li.group(1).split()
+
+    # Right sidebar shows active Part subtree (even on Part landing page part_a/index.html)
+    assert 'data-has-right="true"' in part_a_idx
+    assert "doxtr-split-nav" in right_html
+    assert 'href="index.html"' in right_html
+    assert "Telemetry Systems" in right_html
     assert "Subspace Relay" in right_html
 
-    # Non-current Part B must not be marked current so it starts collapsed.
-    part_b_li = re.search(
-        r'<li class="([^"]*)"><a[^>]*href="\.\./part_b/index\.html"',
-        left_html,
-    )
-    assert part_b_li is not None
-    assert "current" not in part_b_li.group(1).split()
+    # Mobile drawer retains full tree (not pruned to titles-only/split)
+    drawer_match = re.search(r'<dialog[^>]*id="doxtr-mobile-drawer"[^>]*>.*?</dialog>', telemetry_html, flags=re.DOTALL)
+    assert drawer_match is not None
+    assert "Telemetry Systems" in drawer_match.group(0)
+    assert "Subspace Relay" in drawer_match.group(0)
 
-    css = (out / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
+    # 2. Explicit tree override on LCARS restores full collapsible tree (including sections!) on the left
+    _, out_tree = _create_lcars_site("tree", 'html_theme_options = {"navigation_layout": "tree"}')
+    tree_telemetry = (out_tree / "part_a" / "telemetry.html").read_text(encoding="utf-8")
+    tree_left_match = re.search(r'<aside id="doxtr-sidebar-left"[^>]*>.*?</aside>', tree_telemetry, flags=re.DOTALL)
+    assert tree_left_match is not None
+    tree_left = tree_left_match.group(0)
+    assert 'data-nav-layout="tree"' in tree_left
+    assert "data-nav-hide-sections" not in tree_left
+    assert "Telemetry Systems" in tree_left
+    assert "Subspace Relay" in tree_left
+
+    css = (out_split / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
     components_idx = css.index("@layer components {")
     components_css = css[components_idx:]
 
     assert 'nav.doxtr-nav[data-doxtr-sidebar-nav][data-nav-enhanced="true"] li[data-expanded="false"] > ul' in components_css
     assert 'nav.doxtr-nav[data-doxtr-sidebar-nav]:not([data-nav-enhanced="true"])[data-nav-expand="current_subtree"] li:not(.current) > ul' in components_css
     assert ".doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav > ul > li.toctree-l1" in components_css
+    assert ".doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav" in components_css
     assert ".doxtr-nav-chevron" in components_css
     assert "display: inline-block;" in components_css
     assert "line-height: 1;" in components_css

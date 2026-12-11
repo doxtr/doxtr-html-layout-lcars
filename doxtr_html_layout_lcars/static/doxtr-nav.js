@@ -12,10 +12,9 @@
         api.attachTopNavOverflow(navEl);
       });
       document.querySelectorAll("[data-doxtr-sidebar-nav]").forEach((navEl) => {
-        const isLcarsBody =
-          document.body && document.body.classList && document.body.classList.contains("doxtr-lcars-body");
-        const attrVal = typeof navEl.getAttribute === "function" ? navEl.getAttribute("data-nav-hide-sections") : null;
-        const hideSections = attrVal === "true" || (isLcarsBody && attrVal !== "false");
+        const attrVal =
+          typeof navEl.getAttribute === "function" ? navEl.getAttribute("data-nav-hide-sections") : null;
+        const hideSections = attrVal === "true";
         api.attachSidebarNav(navEl, { hideInPageSections: hideSections });
       });
     });
@@ -127,10 +126,10 @@
   /**
    * Compute which expandable branch node IDs should be expanded for a given mode:
    * - `"all"`: every node with children
-   * - `"current"`: ancestors of active node + active node itself
+   * - `"current"`: ancestors of active node + active node itself (1 level below)
    * - `"current_subtree"`: ancestors of page current node + entire subtree under it (+ active path)
    */
-  function computeExpandedBranches(nodes, mode, pageCurrentId, activeId) {
+  function computeExpandedBranches(nodes, mode, pageCurrentId, activeId, options = {}) {
     const list = Array.isArray(nodes) ? nodes : [];
     const byId = new Map();
     const childrenById = new Map();
@@ -188,6 +187,12 @@
 
     const focusId = activeId && byId.has(activeId) ? activeId : pageCurrentId;
     if (normalized === "current_subtree") {
+      if (!pageCurrentId && !activeId && options.rootIsCurrent) {
+        for (const node of list) {
+          if (node && node.hasChildren) expanded.add(node.id);
+        }
+        return expanded;
+      }
       const rootId = pageCurrentId && byId.has(pageCurrentId) ? pageCurrentId : focusId;
       if (rootId) {
         expandAncestorsAndSelf(rootId);
@@ -405,6 +410,10 @@
           : "current"
     );
 
+    const rootIsCurrent =
+      options.rootIsCurrent === true ||
+      (typeof navEl.getAttribute === "function" && navEl.getAttribute("data-nav-root-current") === "true");
+
     const loc = win.location || {};
     const currentPathname = normalizePathname(options.pathname || loc.pathname || "/");
     const currentOrigin = options.origin || loc.origin || "https://doxtr.local";
@@ -574,7 +583,9 @@
       const pageCurrentId = pageCurrentNode ? pageCurrentNode.id : null;
       const activeId = effectiveActive ? effectiveActive.id : null;
 
-      const expandedSet = computeExpandedBranches(nodeInfos, mode, pageCurrentId, activeId);
+      const expandedSet = computeExpandedBranches(nodeInfos, mode, pageCurrentId, activeId, {
+        rootIsCurrent,
+      });
 
       for (const node of nodeInfos) {
         node.li.classList.remove("is-ancestor");
@@ -601,7 +612,11 @@
 
       if (effectiveActive && effectiveActive.link) {
         effectiveActive.link.classList.add("is-active");
-        const isExactPageNode = Boolean(pageCurrentNode && effectiveActive === pageCurrentNode);
+        const linkIsCurrent =
+          effectiveActive.link.classList && effectiveActive.link.classList.contains("current");
+        const isExactPageNode = Boolean(
+          pageCurrentNode && effectiveActive === pageCurrentNode && linkIsCurrent
+        );
         effectiveActive.link.setAttribute("aria-current", isExactPageNode ? "page" : "location");
 
         let curParentId = effectiveActive.parentId;

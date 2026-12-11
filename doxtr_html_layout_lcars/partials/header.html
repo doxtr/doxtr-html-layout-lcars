@@ -235,7 +235,7 @@
             title="Toggle Starfleet Red Alert (or type 'redalert')"
           >Alert</button>
           {%- endif %}
-          {%- if theme_show_toc|tobool and display_toc and theme_show_sidebar_toggles|default(true)|tobool %}
+          {%- if theme_show_toc|tobool and (doxtr_has_right_sidebar if doxtr_has_right_sidebar is defined else display_toc) and theme_show_sidebar_toggles|default(true)|tobool %}
           <button
             type="button"
             class="doxtr-icon-btn doxtr-sidebar-toggle doxtr-sidebar-toggle-right"

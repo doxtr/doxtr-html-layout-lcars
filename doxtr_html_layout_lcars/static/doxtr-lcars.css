@@ -1104,6 +1104,10 @@
     display: none;
   }
 
+  nav.doxtr-nav[data-doxtr-sidebar-nav]:not([data-nav-enhanced="true"])[data-nav-expand="current_subtree"][data-nav-root-current="true"] ul {
+    display: block;
+  }
+
   nav.doxtr-nav[data-doxtr-sidebar-nav]:not([data-nav-enhanced="true"])[data-nav-expand="current_subtree"] li.current > ul,
   nav.doxtr-nav[data-doxtr-sidebar-nav]:not([data-nav-enhanced="true"])[data-nav-expand="current_subtree"] li.current > a.current ~ ul,
   nav.doxtr-nav[data-doxtr-sidebar-nav]:not([data-nav-enhanced="true"])[data-nav-expand="current_subtree"] li.current > a.current ~ ul ul {
@@ -1118,9 +1122,8 @@
     display: block;
   }
 
-  /* Keep left sidebar & mobile drawer scoped to top-level Parts / Chapters (in-page sections belong in right TOC) */
-  .doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav li:has(> a[href*="#"]:not([href="#"]):not([href^="#document-"])),
-  .doxtr-lcars-drawer .doxtr-nav li:has(> a[href*="#"]:not([href="#"]):not([href^="#document-"])) {
+  /* Optional opt-in hiding of in-page section anchors when data-nav-hide-sections="true" */
+  nav.doxtr-nav[data-nav-hide-sections="true"] li:has(> a[href*="#"]:not([href="#"]):not([href^="#document-"])) {
     display: none;
   }
 
@@ -1256,6 +1259,7 @@
     padding: 0.5rem 0.65rem;
     min-height: 46px;
     border-radius: 0;
+    border-inline-start: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1285,6 +1289,7 @@
     padding: 0;
     min-height: 0;
     border-radius: 0;
+    border-inline-start: none;
     display: block;
     flex: 1 1 auto;
     min-width: 0;
@@ -1295,10 +1300,12 @@
 
   .doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav > ul > li.toctree-l1.current > .doxtr-nav-row,
   .doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav > ul > li.toctree-l1.is-ancestor > .doxtr-nav-row,
+  .doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav > ul > li.toctree-l1.current > a,
   .doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav > ul > li.toctree-l1 > a.current,
   .doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav > ul > li.toctree-l1 > a.is-active,
   .doxtr-lcars-drawer .doxtr-nav > ul > li.toctree-l1.current > .doxtr-nav-row,
   .doxtr-lcars-drawer .doxtr-nav > ul > li.toctree-l1.is-ancestor > .doxtr-nav-row,
+  .doxtr-lcars-drawer .doxtr-nav > ul > li.toctree-l1.current > a,
   .doxtr-lcars-drawer .doxtr-nav > ul > li.toctree-l1 > a.current,
   .doxtr-lcars-drawer .doxtr-nav > ul > li.toctree-l1 > a.is-active {
     box-shadow: inset -5px 0 0 var(--dd-bg), inset -9px 0 0 var(--lcars-slot-fg, var(--dd-on-secondary, var(--lcars-on-chrome)));
@@ -1377,11 +1384,83 @@
   .doxtr-lcars-body .doxtr-sidebar-left .doxtr-nav:not([data-nav-enhanced="true"]) ul ul a.current,
   .doxtr-lcars-drawer .doxtr-nav ul ul a.is-active,
   .doxtr-lcars-drawer .doxtr-nav ul ul a[aria-current="page"],
-  .doxtr-lcars-drawer .doxtr-nav:not([data-nav-enhanced="true"]) ul ul a.current {
+  .doxtr-lcars-drawer .doxtr-nav:not([data-nav-enhanced="true"]) ul ul a.current,
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav a.is-active,
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav a[aria-current="page"],
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav a[aria-current="location"],
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav:not([data-nav-enhanced="true"]) a.current {
     color: var(--dd-primary);
     background-color: color-mix(in oklab, var(--dd-primary) 14%, transparent);
     border-inline-start-color: var(--dd-primary);
     font-weight: 700;
+  }
+
+  /* Right Telemetry Split Navigation Rail */
+  .doxtr-split-toc-title-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .doxtr-split-toc-title-link:hover,
+  .doxtr-split-toc-title-link:focus-visible {
+    color: var(--dd-primary);
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+  }
+
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav ul ul {
+    margin-inline-start: 0.7rem;
+    padding-inline-start: 0.45rem;
+    border-inline-start: 2px solid color-mix(in oklab, var(--dd-secondary) 45%, var(--dd-border));
+  }
+
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav .doxtr-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav li > a,
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav .doxtr-nav-row > a {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.28rem 0.45rem;
+    font-size: 0.86rem;
+    font-family: var(--dd-font-body);
+    line-height: 1.3;
+    color: var(--dd-text-muted);
+    background-color: transparent;
+    border-inline-start: 2px solid transparent;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav a:hover {
+    color: var(--dd-text);
+    background-color: var(--dd-surface-alt);
+    border-inline-start-color: var(--dd-secondary);
+  }
+
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav a.current:not(.is-active),
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav a.is-current-page:not(.is-active) {
+    color: var(--dd-text);
+    font-weight: 600;
+    background-color: transparent;
+    border-inline-start-color: transparent;
+  }
+
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav li.is-ancestor > .doxtr-nav-row > a:not(.is-active),
+  .doxtr-lcars-body .doxtr-sidebar-right .doxtr-split-nav li.is-ancestor > a:not(.is-active) {
+    color: var(--dd-text);
+    font-weight: 600;
   }
 
   .doxtr-nav-toggle {
