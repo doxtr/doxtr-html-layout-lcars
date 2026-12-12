@@ -260,6 +260,18 @@
     html:not([data-doxtr-left-collapsed="true"]) .doxtr-lcars-elbow-code {
       display: inline;
     }
+
+    html[data-doxtr-left-collapsed="true"] .doxtr-lcars-top-frame {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    html[data-doxtr-left-collapsed="true"] .doxtr-lcars-elbow-tl-wrap {
+      display: none;
+    }
+
+    html[data-doxtr-left-collapsed="true"] .doxtr-lcars-bar-cap-left {
+      display: block;
+    }
   }
 
   .doxtr-lcars-top-right {
@@ -326,6 +338,14 @@
     .doxtr-lcars-bar-seg {
       display: flex;
     }
+  }
+
+  .doxtr-lcars-bar-cap-left {
+    display: none;
+    width: 30px;
+    background-color: var(--dd-primary);
+    border-radius: 999px 0 0 999px;
+    flex-shrink: 0;
   }
 
   .doxtr-lcars-bar-cap {

@@ -195,7 +195,7 @@ html_theme_options = {"enable_red_alert": False, "lcars_bezel": False}
 def test_lcars_sidebar_nav_split_default_and_tree_override(tmp_path: Path) -> None:
     import doxtr_html_layout_lcars
 
-    assert doxtr_html_layout_lcars.__version__ == "0.2.0"
+    assert doxtr_html_layout_lcars.__version__ == "0.2.1"
 
     def _create_lcars_site(name: str, conf_extra: str) -> tuple[Path, Path]:
         src = tmp_path / f"{name}_src"
@@ -335,3 +335,82 @@ Shield modulation details.
     assert "line-height: 1;" in components_css
     # Ensure dead @layer theme sidebar box rules are gone.
     assert ".doxtr-lcars-nav" not in css[:components_idx]
+
+
+def test_lcars_collapsed_left_sidebar_uses_left_pill_cap(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    out = tmp_path / "out"
+    src.mkdir()
+
+    (src / "conf.py").write_text(
+        """
+extensions = ["doxtr_html_layout_lcars"]
+html_theme = "doxtr_lcars"
+project = "Collapsed Pill Spec"
+""",
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text("LCARS Root\n==========\n\nBody.\n", encoding="utf-8")
+
+    _build_sphinx(src, out)
+
+    html = (out / "index.html").read_text(encoding="utf-8")
+    top_bars_match = re.search(
+        r'<div class="doxtr-lcars-top-bars">(.*?)</div>\s*<div class="doxtr-header-inner',
+        html,
+        flags=re.DOTALL,
+    )
+    assert top_bars_match is not None
+    top_bars_html = top_bars_match.group(1)
+    left_cap_marker = '<div class="doxtr-lcars-bar-cap-left" aria-hidden="true"></div>'
+    right_cap_marker = '<div class="doxtr-lcars-bar-cap" aria-hidden="true"></div>'
+    assert left_cap_marker in top_bars_html
+    assert right_cap_marker in top_bars_html
+    assert top_bars_html.index(left_cap_marker) < top_bars_html.index("doxtr-lcars-bar-brand")
+    assert top_bars_html.index("doxtr-lcars-bar-brand") < top_bars_html.index(right_cap_marker)
+    assert 'class="doxtr-lcars-elbow-tl-wrap"' in html
+    assert 'viewBox="0 0 280 96"' in html
+
+    css = (out / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
+    left_cap_rule = re.search(
+        r"(?m)^\s*\.doxtr-lcars-bar-cap-left\s*\{(.*?)\}", css, flags=re.DOTALL
+    )
+    assert left_cap_rule is not None
+    left_cap_body = left_cap_rule.group(1)
+    assert "display: none;" in left_cap_body
+    assert "width: 30px;" in left_cap_body
+    assert "background-color: var(--dd-primary);" in left_cap_body
+    assert "border-radius: 999px 0 0 999px;" in left_cap_body
+
+    collapsed_frame = re.search(
+        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-top-frame\s*\{(.*?)\}',
+        css,
+        flags=re.DOTALL,
+    )
+    assert collapsed_frame is not None
+    assert "grid-template-columns: minmax(0, 1fr);" in collapsed_frame.group(1)
+
+    collapsed_elbow = re.search(
+        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-elbow-tl-wrap\s*\{(.*?)\}',
+        css,
+        flags=re.DOTALL,
+    )
+    assert collapsed_elbow is not None
+    assert "display: none;" in collapsed_elbow.group(1)
+
+    collapsed_cap = re.search(
+        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-bar-cap-left\s*\{(.*?)\}',
+        css,
+        flags=re.DOTALL,
+    )
+    assert collapsed_cap is not None
+    assert "display: block;" in collapsed_cap.group(1)
+
+    expanded_elbow = re.search(
+        r'html:not\(\[data-doxtr-left-collapsed="true"\]\)\s+\.doxtr-lcars-elbow-tl-wrap\s*\{(.*?)\}',
+        css,
+        flags=re.DOTALL,
+    )
+    assert expanded_elbow is not None
+    assert "width: 280px;" in expanded_elbow.group(1)
+    assert "height: 96px;" in expanded_elbow.group(1)
