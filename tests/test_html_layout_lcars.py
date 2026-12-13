@@ -195,7 +195,7 @@ html_theme_options = {"enable_red_alert": False, "lcars_bezel": False}
 def test_lcars_sidebar_nav_split_default_and_tree_override(tmp_path: Path) -> None:
     import doxtr_html_layout_lcars
 
-    assert doxtr_html_layout_lcars.__version__ == "0.2.2"
+    assert doxtr_html_layout_lcars.__version__ == "0.2.3"
 
     def _create_lcars_site(name: str, conf_extra: str) -> tuple[Path, Path]:
         src = tmp_path / f"{name}_src"
@@ -337,6 +337,58 @@ Shield modulation details.
     assert ".doxtr-lcars-nav" not in css[:components_idx]
 
 
+def _assert_css_rule(css: str, pattern: str, expected: tuple[str, ...]) -> None:
+    match = re.search(pattern, css, flags=re.DOTALL)
+    assert match is not None, f"Missing CSS rule matching {pattern!r}"
+    body = match.group(1)
+    for snippet in expected:
+        assert snippet in body, f"Expected {snippet!r} in rule {pattern!r}, got:\n{body}"
+
+
+def _assert_left_pill_cap_states(
+    css: str,
+    *,
+    frame_cls: str,
+    elbow_cls: str,
+    cap_cls: str,
+    cap_bg: str,
+) -> None:
+    # Mobile / default (< 960px): single-column frame, hidden elbow, visible left pill cap.
+    _assert_css_rule(css, rf"(?m)^\s{{2}}\.{re.escape(frame_cls)}\s*\{{(.*?)\}}", ("grid-template-columns: minmax(0, 1fr);",))
+    _assert_css_rule(css, rf"(?m)^\s{{2}}\.{re.escape(elbow_cls)}\s*\{{(.*?)\}}", ("display: none;",))
+    _assert_css_rule(
+        css,
+        rf"(?m)^\s{{2}}\.{re.escape(cap_cls)}\s*\{{(.*?)\}}",
+        ("display: block;", "width: 30px;", f"background-color: {cap_bg};", "border-radius: 999px 0 0 999px;"),
+    )
+
+    # Desktop expanded (>= 960px): 280px x 96px elbow shown, left pill cap hidden.
+    _assert_css_rule(
+        css,
+        rf'html:not\(\[data-doxtr-left-collapsed="true"\]\)\s+\.{re.escape(frame_cls)}\s*\{{(.*?)\}}',
+        ("grid-template-columns: 280px minmax(0, 1fr);",),
+    )
+    _assert_css_rule(
+        css,
+        rf'html:not\(\[data-doxtr-left-collapsed="true"\]\)\s+\.{re.escape(elbow_cls)}\s*\{{(.*?)\}}',
+        ("display: block;", "width: 280px;", "height: 96px;"),
+    )
+    _assert_css_rule(
+        css,
+        rf'html:not\(\[data-doxtr-left-collapsed="true"\]\)\s+\.{re.escape(cap_cls)}\s*\{{(.*?)\}}',
+        ("display: none;",),
+    )
+
+    # Desktop collapsed and desktop no-nav (>= 960px): elbow hidden, left pill cap shown.
+    for prefix in (
+        r'html\[data-doxtr-left-collapsed="true"\]',
+        r'body:has\(\.doxtr-shell\[data-has-left="false"\]\)',
+    ):
+        _assert_css_rule(css, rf"{prefix}\s+\.{re.escape(frame_cls)}\s*\{{(.*?)\}}", ("grid-template-columns: minmax(0, 1fr);",))
+        _assert_css_rule(css, rf"{prefix}\s+\.{re.escape(elbow_cls)}\s*\{{(.*?)\}}", ("display: none;",))
+        _assert_css_rule(css, rf"{prefix}\s+\.{re.escape(cap_cls)}\s*\{{(.*?)\}}", ("display: block;",))
+
+
 def test_lcars_collapsed_left_sidebar_uses_left_pill_cap(tmp_path: Path) -> None:
     src = tmp_path / "src"
     out = tmp_path / "out"
@@ -372,48 +424,13 @@ project = "Collapsed Pill Spec"
     assert 'viewBox="0 0 280 96"' in html
 
     css = (out / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
-    left_cap_rule = re.search(
-        r"(?m)^\s*\.doxtr-lcars-bar-cap-left\s*\{(.*?)\}", css, flags=re.DOTALL
-    )
-    assert left_cap_rule is not None
-    left_cap_body = left_cap_rule.group(1)
-    assert "display: none;" in left_cap_body
-    assert "width: 30px;" in left_cap_body
-    assert "background-color: var(--dd-primary);" in left_cap_body
-    assert "border-radius: 999px 0 0 999px;" in left_cap_body
-
-    collapsed_frame = re.search(
-        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-top-frame\s*\{(.*?)\}',
+    _assert_left_pill_cap_states(
         css,
-        flags=re.DOTALL,
+        frame_cls="doxtr-lcars-top-frame",
+        elbow_cls="doxtr-lcars-elbow-tl-wrap",
+        cap_cls="doxtr-lcars-bar-cap-left",
+        cap_bg="var(--dd-primary)",
     )
-    assert collapsed_frame is not None
-    assert "grid-template-columns: minmax(0, 1fr);" in collapsed_frame.group(1)
-
-    collapsed_elbow = re.search(
-        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-elbow-tl-wrap\s*\{(.*?)\}',
-        css,
-        flags=re.DOTALL,
-    )
-    assert collapsed_elbow is not None
-    assert "display: none;" in collapsed_elbow.group(1)
-
-    collapsed_cap = re.search(
-        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-bar-cap-left\s*\{(.*?)\}',
-        css,
-        flags=re.DOTALL,
-    )
-    assert collapsed_cap is not None
-    assert "display: block;" in collapsed_cap.group(1)
-
-    expanded_elbow = re.search(
-        r'html:not\(\[data-doxtr-left-collapsed="true"\]\)\s+\.doxtr-lcars-elbow-tl-wrap\s*\{(.*?)\}',
-        css,
-        flags=re.DOTALL,
-    )
-    assert expanded_elbow is not None
-    assert "width: 280px;" in expanded_elbow.group(1)
-    assert "height: 96px;" in expanded_elbow.group(1)
 
 
 def test_lcars_collapsed_left_sidebar_footer_uses_left_pill_cap(tmp_path: Path) -> None:
@@ -451,45 +468,10 @@ project = "Collapsed Footer Pill Spec"
     assert 'viewBox="0 0 280 96"' in html
 
     css = (out / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
-    left_cap_rule = re.search(
-        r"(?m)^\s*\.doxtr-lcars-bottom-cap-left\s*\{(.*?)\}", css, flags=re.DOTALL
-    )
-    assert left_cap_rule is not None
-    left_cap_body = left_cap_rule.group(1)
-    assert "display: none;" in left_cap_body
-    assert "width: 30px;" in left_cap_body
-    assert "background-color: var(--dd-secondary);" in left_cap_body
-    assert "border-radius: 999px 0 0 999px;" in left_cap_body
-
-    collapsed_frame = re.search(
-        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-bottom-frame\s*\{(.*?)\}',
+    _assert_left_pill_cap_states(
         css,
-        flags=re.DOTALL,
+        frame_cls="doxtr-lcars-bottom-frame",
+        elbow_cls="doxtr-lcars-elbow-bl-wrap",
+        cap_cls="doxtr-lcars-bottom-cap-left",
+        cap_bg="var(--dd-secondary)",
     )
-    assert collapsed_frame is not None
-    assert "grid-template-columns: minmax(0, 1fr);" in collapsed_frame.group(1)
-
-    collapsed_elbow = re.search(
-        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-elbow-bl-wrap\s*\{(.*?)\}',
-        css,
-        flags=re.DOTALL,
-    )
-    assert collapsed_elbow is not None
-    assert "display: none;" in collapsed_elbow.group(1)
-
-    collapsed_cap = re.search(
-        r'html\[data-doxtr-left-collapsed="true"\]\s+\.doxtr-lcars-bottom-cap-left\s*\{(.*?)\}',
-        css,
-        flags=re.DOTALL,
-    )
-    assert collapsed_cap is not None
-    assert "display: block;" in collapsed_cap.group(1)
-
-    expanded_elbow = re.search(
-        r'html:not\(\[data-doxtr-left-collapsed="true"\]\)\s+\.doxtr-lcars-elbow-bl-wrap\s*\{(.*?)\}',
-        css,
-        flags=re.DOTALL,
-    )
-    assert expanded_elbow is not None
-    assert "width: 280px;" in expanded_elbow.group(1)
-    assert "height: 96px;" in expanded_elbow.group(1)
