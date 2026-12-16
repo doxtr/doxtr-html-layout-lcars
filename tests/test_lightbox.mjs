@@ -16,41 +16,62 @@ test("parsePixelDimension extracts positive pixel sizes and rejects percentages/
   assert.equal(DoxtrLightbox.parsePixelDimension(null), 0);
 });
 
-test("computeFitDimensions scales wide and tall images down to viewport while preserving aspect ratio", () => {
+test("parseMaxZoomFactor normalizes percent strings, integers, multipliers, and invalid inputs", () => {
+  assert.equal(DoxtrLightbox.DEFAULT_MAX_ZOOM_FACTOR, 8);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor(800), 8);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor("800%"), 8);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor("1200%"), 12);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor(1200), 12);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor(16), 16);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor("50%"), 8);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor(0), 8);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor("bogus"), 8);
+  assert.equal(DoxtrLightbox.parseMaxZoomFactor(null), 8);
+});
+
+test("computeFitDimensions scales both large and small images/vectors to truly fill stage without shrinking", () => {
   // Very wide roadmap (4000x500) in 1200x700 stage
   const wide = DoxtrLightbox.computeFitDimensions(4000, 500, 1200, 700, { isVector: false });
   assert.equal(wide.fitWidth, 1200);
   assert.equal(wide.fitHeight, 150);
-  assert.ok(wide.maxZoomFactor >= 7);
+  assert.equal(wide.maxZoomFactor, 8);
 
   // Very tall portrait diagram (600x2400) in 1200x700 stage
   const tall = DoxtrLightbox.computeFitDimensions(600, 2400, 1200, 700, { isVector: false });
   assert.equal(tall.fitHeight, 700);
   assert.equal(tall.fitWidth, 175);
 
-  // Small raster image (300x200) does not upscale blurrily beyond native pixels
+  // Small raster (300x200) scales up to fill 1200x700 stage (1050x700, not stuck at 300x200)
   const smallRaster = DoxtrLightbox.computeFitDimensions(300, 200, 1200, 700, { isVector: false });
-  assert.equal(smallRaster.fitWidth, 300);
-  assert.equal(smallRaster.fitHeight, 200);
+  assert.equal(smallRaster.fitWidth, 1050);
+  assert.equal(smallRaster.fitHeight, 700);
 
-  // Vector SVG (300x150) scales cleanly up to 2x while wide SVG (3000x400) scales down to fit
-  const smallVec = DoxtrLightbox.computeFitDimensions(300, 150, 1200, 700, { isVector: true });
-  assert.equal(smallVec.fitWidth, 600);
-  assert.equal(smallVec.fitHeight, 300);
-  const wideVec = DoxtrLightbox.computeFitDimensions(3000, 400, 1200, 700, { isVector: true });
-  assert.equal(wideVec.fitWidth, 1200);
-  assert.equal(wideVec.fitHeight, 160);
+  // Vector SVG whose img naturalWidth reported as 300x60 scales all the way to 1200x240 (never capped at 600px)
+  const vec300 = DoxtrLightbox.computeFitDimensions(300, 60, 1200, 700, { isVector: true });
+  assert.equal(vec300.fitWidth, 1200);
+  assert.equal(vec300.fitHeight, 240);
+
+  // Configurable maxZoomFactor overrides default 800%
+  const customMax = DoxtrLightbox.computeFitDimensions(3066, 618, 1200, 700, {
+    isVector: true,
+    maxZoomFactor: "1200%",
+  });
+  assert.equal(customMax.fitWidth, 1200);
+  assert.equal(customMax.maxZoomFactor, 12);
 });
 
-test("stepZoom and formatZoomLabel handle zooming in, out, clamping, and snap-to-fit reset", () => {
+test("stepZoom and formatZoomLabel handle zooming in past 400% up to 800%, out, and snap-to-fit reset", () => {
   assert.equal(DoxtrLightbox.formatZoomLabel(1), "Fit");
   assert.equal(DoxtrLightbox.formatZoomLabel(1.25), "125%");
 
-  const z1 = DoxtrLightbox.stepZoom(1, 1, 0.25, 8, 1.25);
-  assert.equal(z1, 1.25);
-  assert.equal(DoxtrLightbox.formatZoomLabel(z1), "125%");
+  let z = 1;
+  for (let i = 0; i < 12; i += 1) {
+    z = DoxtrLightbox.stepZoom(z, 1, 0.25, 8, 1.25);
+  }
+  assert.equal(z, 8);
+  assert.equal(DoxtrLightbox.formatZoomLabel(z), "800%");
 
-  const zBack = DoxtrLightbox.stepZoom(z1, -1, 0.25, 8, 1.25);
+  const zBack = DoxtrLightbox.stepZoom(DoxtrLightbox.stepZoom(1, 1, 0.25, 8, 1.25), -1, 0.25, 8, 1.25);
   assert.equal(zBack, 1);
   assert.equal(DoxtrLightbox.formatZoomLabel(zBack), "Fit");
 
@@ -109,6 +130,12 @@ function makeFakeElement(tagName, attrs = {}, classes = [], extra = {}) {
     },
     setAttribute(k, v) {
       this.attrs[k] = String(v);
+      if (k.startsWith("data-")) {
+        const camel = k
+          .slice(5)
+          .replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
     },
     getAttribute(k) {
       return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
@@ -201,6 +228,31 @@ function makeFakeElement(tagName, attrs = {}, classes = [], extra = {}) {
   return el;
 }
 
+test("applyObjectNaturalRatio preserves percentage widths on wrapper and bounds pixel widths with min(100%, ...)", () => {
+  const wrapA = makeFakeElement("div", {}, ["doxtr-media-zoom-wrap"]);
+  const pctObj = makeFakeElement(
+    "object",
+    { type: "image/svg+xml", data: "_images/d2-arch.svg" },
+    [],
+    { style: { width: "80%" } }
+  );
+  wrapA.appendChild(pctObj);
+  DoxtrLightbox.applyObjectNaturalRatio(pctObj, 3066, 618);
+  assert.equal(pctObj.style.aspectRatio, "3066 / 618");
+  assert.equal(wrapA.style.width, "80%");
+  assert.equal(wrapA.style.maxWidth, "100%");
+  assert.equal(pctObj.style.width, "100%");
+  assert.equal(pctObj.style.maxWidth, "100%");
+
+  const wrapB = makeFakeElement("div", {}, ["doxtr-media-zoom-wrap"]);
+  const rawObj = makeFakeElement("object", { type: "image/svg+xml", data: "_images/d2-wide.svg" });
+  wrapB.appendChild(rawObj);
+  DoxtrLightbox.applyObjectNaturalRatio(rawObj, 2400, 500);
+  assert.equal(rawObj.style.width, "min(100%, 2400px)");
+  assert.equal(wrapB.style.width, "min(100%, 2400px)");
+  assert.equal(wrapB.style.maxWidth, "100%");
+});
+
 test("isZoomableMedia distinguishes diagrams and image references from logos, icons, and web links", () => {
   const articleImg = makeFakeElement("img", { src: "_images/roadmap.png" }, [], {
     naturalWidth: 2400,
@@ -216,7 +268,6 @@ test("isZoomableMedia distinguishes diagrams and image references from logos, ic
   imgRefLink.appendChild(nestedImg);
   assert.equal(DoxtrLightbox.isZoomableMedia(nestedImg), true);
 
-  // PlantUML PNG link without image-reference class is still zoomable because href points to image
   const plantumlLink = makeFakeElement("a", { href: "_images/plantuml-123.png" });
   const plantumlImg = makeFakeElement("img", { src: "_images/plantuml-123.png" }, [], {
     naturalWidth: 2200,
@@ -225,7 +276,6 @@ test("isZoomableMedia distinguishes diagrams and image references from logos, ic
   plantumlLink.appendChild(plantumlImg);
   assert.equal(DoxtrLightbox.isZoomableMedia(plantumlImg), true);
 
-  // Linked badge or external web link image must navigate normally instead of opening lightbox
   const extLink = makeFakeElement("a", { href: "https://example.com/docs" });
   const linkedImg = makeFakeElement("img", { src: "_images/banner.png" }, [], {
     naturalWidth: 800,
@@ -256,7 +306,7 @@ test("isZoomableMedia distinguishes diagrams and image references from logos, ic
   assert.equal(DoxtrLightbox.isZoomableMedia(svgObj), true);
 });
 
-test("attachLightbox opens wide image scaled to screen, zooms in/out, wraps SVG object, and reacts to themechange", () => {
+function buildFakeLightboxHarness(maxZoomAttr = "800") {
   const focusState = { current: null };
   const winListeners = {};
   const fakeWindow = {
@@ -315,6 +365,8 @@ test("attachLightbox opens wide image scaled to screen, zooms in/out, wraps SVG 
     {
       type: "image/svg+xml",
       data: "_images/plantuml-roadmap.svg",
+      "data-doxtr-natural-width": "2400",
+      "data-doxtr-natural-height": "500",
     },
     [],
     { style: { width: "2400px", height: "500px" } }
@@ -323,7 +375,11 @@ test("attachLightbox opens wide image scaled to screen, zooms in/out, wraps SVG 
   article.appendChild(plantumlP);
   doc.appendChild(article);
 
-  const dialog = makeFakeElement("dialog", { id: "doxtr-lightbox" }, ["doxtr-lightbox"]);
+  const dialog = makeFakeElement(
+    "dialog",
+    { id: "doxtr-lightbox", "data-doxtr-lightbox-max-zoom": String(maxZoomAttr) },
+    ["doxtr-lightbox"]
+  );
   dialog.showModal = () => {
     dialog.open = true;
   };
@@ -344,6 +400,7 @@ test("attachLightbox opens wide image scaled to screen, zooms in/out, wraps SVG 
   const stageEl = makeFakeElement("div", { "data-doxtr-lightbox-stage": "" }, [], {
     clientWidth: 1000,
     clientHeight: 600,
+    rect: { left: 100, top: 80, right: 1100, bottom: 680, width: 1000, height: 600 },
   });
   const lightboxImg = makeFakeElement("img", { "data-doxtr-lightbox-img": "" });
   stageEl.appendChild(lightboxImg);
@@ -359,50 +416,111 @@ test("attachLightbox opens wide image scaled to screen, zooms in/out, wraps SVG 
     window: fakeWindow,
     measureStage: () => ({ width: 1000, height: 600 }),
   });
-  assert.ok(ctrl);
 
-  // SVG <object> aspect-ratio normalized and zoom button injected
-  assert.equal(svgObj.style.aspectRatio, "2400 / 500");
-  assert.equal(svgObj.style.height, "auto");
-  const zoomWrapBtn = plantumlP.querySelector(".doxtr-media-zoom-btn");
+  return {
+    doc,
+    dialog,
+    captionEl,
+    zoomOutBtn,
+    zoomResetBtn,
+    zoomLabelEl,
+    zoomInBtn,
+    closeBtn,
+    stageEl,
+    lightboxImg,
+    wideImg,
+    plantumlP,
+    svgObj,
+    ctrl,
+    winListeners,
+  };
+}
+
+test("attachLightbox zooms to fit, supports plain wheel + trackpad zoom, honors 800%/1200% max zoom, and reacts to themechange", () => {
+  const h = buildFakeLightboxHarness("800");
+  assert.ok(h.ctrl);
+  assert.equal(h.ctrl.getMaxZoomFactor(), 8);
+
+  // SVG <object> bounded inside container
+  assert.equal(h.svgObj.style.aspectRatio, "2400 / 500");
+  assert.equal(h.svgObj.style.width, "min(100%, 2400px)");
+  const zoomWrapBtn = h.plantumlP.querySelector(".doxtr-media-zoom-btn");
   assert.ok(zoomWrapBtn);
 
-  // Click wide article image -> opens lightbox scaled down to fit 1000x600 stage (1000x188)
-  wideImg.dispatch("click");
-  assert.equal(dialog.open, true);
-  assert.equal(captionEl.textContent, "Long Running Roadmap");
-  assert.equal(lightboxImg.getAttribute("src"), "_images/wide-roadmap-light.png");
-  assert.equal(lightboxImg.style.width, "1000px");
-  assert.equal(lightboxImg.style.height, "188px");
-  assert.equal(zoomLabelEl.textContent, "Fit");
+  // Open wide image -> scaled to fit 1000x600 stage (1000x188)
+  h.wideImg.dispatch("click");
+  assert.equal(h.dialog.open, true);
+  assert.equal(h.captionEl.textContent, "Long Running Roadmap");
+  assert.equal(h.lightboxImg.getAttribute("src"), "_images/wide-roadmap-light.png");
+  assert.equal(h.lightboxImg.style.width, "1000px");
+  assert.equal(h.lightboxImg.style.height, "188px");
+  assert.equal(h.zoomLabelEl.textContent, "Fit");
 
-  // Zoom in -> enlarges beyond 1000px width & enables panning
-  zoomInBtn.dispatch("click");
-  assert.equal(lightboxImg.style.width, "1250px");
-  assert.equal(zoomLabelEl.textContent, "125%");
-  assert.equal(stageEl.dataset.pannable, "true");
+  // Plain wheel up zooms in without requiring Ctrl/Meta
+  const wheelUp = h.stageEl.dispatch("wheel", { deltaY: -120, deltaMode: 0, clientX: 600, clientY: 380 });
+  assert.equal(wheelUp.defaultPrevented, true);
+  assert.equal(h.zoomLabelEl.textContent, "125%");
+  assert.equal(h.lightboxImg.style.width, "1250px");
+  assert.equal(h.stageEl.dataset.pannable, "true");
 
-  // Keyboard '+' zooms in again, '-' zooms back down, '0' resets to Fit
-  doc.dispatch("keydown", { key: "+" });
-  assert.equal(zoomLabelEl.textContent, "156%");
-  doc.dispatch("keydown", { key: "-" });
-  assert.equal(zoomLabelEl.textContent, "125%");
-  doc.dispatch("keydown", { key: "0" });
-  assert.equal(zoomLabelEl.textContent, "Fit");
-  assert.equal(lightboxImg.style.width, "1000px");
+  // Horizontal wheel without vertical delta does not zoom or preventDefault
+  const horizWheel = h.stageEl.dispatch("wheel", { deltaX: 50, deltaY: 0, deltaMode: 0 });
+  assert.equal(horizWheel.defaultPrevented, false);
+  assert.equal(h.zoomLabelEl.textContent, "125%");
+
+  // Fine trackpad deltas accumulate until threshold (40px)
+  const fine1 = h.stageEl.dispatch("wheel", { deltaY: -15, deltaMode: 0 });
+  assert.equal(fine1.defaultPrevented, true);
+  assert.equal(h.zoomLabelEl.textContent, "125%");
+  const fine2 = h.stageEl.dispatch("wheel", { deltaY: -15, deltaMode: 0 });
+  assert.equal(h.zoomLabelEl.textContent, "125%");
+  const fine3 = h.stageEl.dispatch("wheel", { deltaY: -15, deltaMode: 0 });
+  assert.equal(h.zoomLabelEl.textContent, "156%");
+  assert.equal(fine2.defaultPrevented, true);
+  assert.equal(fine3.defaultPrevented, true);
+
+  // Plain wheel can zoom past 400% all the way to 800% default cap
+  for (let i = 0; i < 12; i += 1) {
+    h.stageEl.dispatch("wheel", { deltaY: -120, deltaMode: 0 });
+  }
+  assert.equal(h.zoomLabelEl.textContent, "800%");
+  assert.equal(h.zoomInBtn.disabled, true);
+
+  // Wheel down zooms back down
+  h.stageEl.dispatch("wheel", { deltaY: 120, deltaMode: 0 });
+  assert.equal(h.zoomLabelEl.textContent, "640%");
+  assert.equal(h.zoomInBtn.disabled, false);
+
+  // Keyboard '0' resets to Fit
+  h.doc.dispatch("keydown", { key: "0" });
+  assert.equal(h.zoomLabelEl.textContent, "Fit");
+  assert.equal(h.lightboxImg.style.width, "1000px");
 
   // Theme switch updates active lightbox image if source has dark variant
-  wideImg.setAttribute("src", "_images/wide-roadmap-dark.png");
-  for (const fn of winListeners["doxtr:themechange"] || []) fn({});
-  assert.equal(lightboxImg.getAttribute("src"), "_images/wide-roadmap-dark.png");
+  h.wideImg.setAttribute("src", "_images/wide-roadmap-dark.png");
+  for (const fn of h.winListeners["doxtr:themechange"] || []) fn({});
+  assert.equal(h.lightboxImg.getAttribute("src"), "_images/wide-roadmap-dark.png");
 
-  closeBtn.dispatch("click");
-  assert.equal(dialog.open, false);
+  h.closeBtn.dispatch("click");
+  assert.equal(h.dialog.open, false);
 
-  // Clicking injected Zoom button on SVG <object> opens diagram scaled to fit 1000x600
+  // SVG <object> with Chromium 300x60 img fallback still keeps true 2400x500 intrinsic ratio when opened
   zoomWrapBtn.dispatch("click");
-  assert.equal(dialog.open, true);
-  assert.equal(lightboxImg.getAttribute("src"), "_images/plantuml-roadmap.svg");
-  assert.equal(lightboxImg.style.width, "1000px");
-  assert.equal(lightboxImg.style.height, "208px");
+  h.lightboxImg.naturalWidth = 300;
+  h.lightboxImg.naturalHeight = 60;
+  h.lightboxImg.dispatch("load");
+  assert.equal(h.dialog.open, true);
+  assert.equal(h.lightboxImg.getAttribute("src"), "_images/plantuml-roadmap.svg");
+  assert.equal(h.lightboxImg.style.width, "1000px");
+  assert.equal(h.lightboxImg.style.height, "208px");
+
+  // Custom configured max zoom (1200%) via data-doxtr-lightbox-max-zoom
+  const custom = buildFakeLightboxHarness("1200");
+  assert.equal(custom.ctrl.getMaxZoomFactor(), 12);
+  custom.wideImg.dispatch("click");
+  for (let i = 0; i < 16; i += 1) {
+    custom.stageEl.dispatch("wheel", { deltaY: -120, ctrlKey: true, deltaMode: 0 });
+  }
+  assert.equal(custom.zoomLabelEl.textContent, "1200%");
+  assert.equal(custom.zoomInBtn.disabled, true);
 });

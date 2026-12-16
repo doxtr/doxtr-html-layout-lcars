@@ -3,6 +3,7 @@
   id="doxtr-lightbox"
   closedby="any"
   aria-labelledby="doxtr-lightbox-caption"
+  data-doxtr-lightbox-max-zoom="{{ doxtr_lightbox_max_zoom|default(800)|e }}"
 >
   <div class="doxtr-lightbox-frame" data-doxtr-lightbox-frame>
     <div class="doxtr-lightbox-toolbar" role="toolbar" aria-label="Image viewer controls">
@@ -13,7 +14,7 @@
           class="doxtr-icon-btn doxtr-lightbox-btn"
           data-doxtr-lightbox-zoom-out
           aria-label="Zoom out"
-          title="Zoom out (-)"
+          title="Zoom out (- / wheel)"
         >
           <span aria-hidden="true">&minus;</span>
         </button>
@@ -31,7 +32,7 @@
           class="doxtr-icon-btn doxtr-lightbox-btn"
           data-doxtr-lightbox-zoom-in
           aria-label="Zoom in"
-          title="Zoom in (+)"
+          title="Zoom in (+ / wheel)"
         >
           <span aria-hidden="true">+</span>
         </button>

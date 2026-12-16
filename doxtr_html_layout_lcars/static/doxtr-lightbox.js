@@ -7,9 +7,13 @@
     root.DoxtrLightbox = api;
   }
   if (typeof document !== "undefined") {
-    document.addEventListener("DOMContentLoaded", () => {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => {
+        api.attachLightbox(document);
+      });
+    } else {
       api.attachLightbox(document);
-    });
+    }
   }
 })(typeof window !== "undefined" ? window : globalThis, () => {
   "use strict";
@@ -29,7 +33,12 @@
     "shield",
   ];
   const MIN_ZOOM_FACTOR = 0.25;
+  const DEFAULT_MAX_ZOOM_FACTOR = 8;
+  const MIN_CONFIGURED_MAX_ZOOM = 1;
+  const MAX_CONFIGURED_MAX_ZOOM = 100;
   const ZOOM_STEP_FACTOR = 1.25;
+  const WHEEL_ACCUM_THRESHOLD = 40;
+  const WHEEL_CTRL_ACCUM_THRESHOLD = 20;
 
   function parsePixelDimension(value) {
     if (typeof value === "number") {
@@ -42,6 +51,36 @@
     if (!match) return 0;
     const num = Number(match[1]);
     return Number.isFinite(num) && num > 0 ? num : 0;
+  }
+
+  function parseMaxZoomFactor(value, fallback = DEFAULT_MAX_ZOOM_FACTOR) {
+    if (value === null || value === undefined || value === "" || typeof value === "boolean") {
+      return fallback;
+    }
+    let numeric = NaN;
+    let isPercent = false;
+    if (typeof value === "number") {
+      numeric = value;
+    } else if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (!trimmed) return fallback;
+      if (trimmed.endsWith("%")) {
+        isPercent = true;
+        numeric = Number(trimmed.slice(0, -1).trim());
+      } else {
+        numeric = Number(trimmed);
+      }
+    } else {
+      return fallback;
+    }
+    if (!Number.isFinite(numeric) || numeric < MIN_CONFIGURED_MAX_ZOOM) {
+      return fallback;
+    }
+    const factor = isPercent || numeric >= 100 ? numeric / 100 : numeric;
+    if (!Number.isFinite(factor) || factor < MIN_CONFIGURED_MAX_ZOOM) {
+      return fallback;
+    }
+    return Math.min(MAX_CONFIGURED_MAX_ZOOM, Math.round(factor * 10000) / 10000);
   }
 
   function extractInlineDimensions(el) {
@@ -102,18 +141,28 @@
   }
 
   function getKnownPixelBox(el) {
-    const natW = Number(el.naturalWidth || 0);
-    const natH = Number(el.naturalHeight || 0);
-    if (natW > 0 && natH > 0) return { width: natW, height: natH };
+    const dataset = (el && el.dataset) || {};
+    const dataW = parsePixelDimension(dataset.doxtrNaturalWidth);
+    const dataH = parsePixelDimension(dataset.doxtrNaturalHeight);
+    if (dataW > 0 && dataH > 0) {
+      return { width: dataW, height: dataH, hasIntrinsic: true };
+    }
+    const natW = Number((el && el.naturalWidth) || 0);
+    const natH = Number((el && el.naturalHeight) || 0);
+    if (natW > 0 && natH > 0) {
+      return { width: natW, height: natH, hasIntrinsic: true };
+    }
     const inlineDims = extractInlineDimensions(el);
-    if (inlineDims.width > 0 && inlineDims.height > 0) return inlineDims;
-    if (typeof el.getBoundingClientRect === "function") {
+    if (inlineDims.width > 0 && inlineDims.height > 0) {
+      return { width: inlineDims.width, height: inlineDims.height, hasIntrinsic: true };
+    }
+    if (el && typeof el.getBoundingClientRect === "function") {
       const rect = el.getBoundingClientRect();
       if (rect && rect.width > 0 && rect.height > 0) {
-        return { width: rect.width, height: rect.height };
+        return { width: rect.width, height: rect.height, hasIntrinsic: false };
       }
     }
-    return { width: 0, height: 0 };
+    return { width: 0, height: 0, hasIntrinsic: false };
   }
 
   function isZoomableMedia(el) {
@@ -169,13 +218,10 @@
       return null;
     }
 
-    const isVector = Boolean(options.isVector);
-    const scaleToFit = Math.min(stageW / naturalW, stageH / naturalH);
-    const baseScale = Math.min(isVector ? 2 : 1, scaleToFit);
+    const baseScale = Math.min(stageW / naturalW, stageH / naturalH);
     const fitWidth = Math.max(1, Math.round(naturalW * baseScale * 100) / 100);
     const fitHeight = Math.max(1, Math.round(naturalH * baseScale * 100) / 100);
-    const nativeVsFit = Math.max(naturalW / fitWidth, naturalH / fitHeight);
-    const maxZoomFactor = Math.min(16, Math.max(4, Math.ceil(nativeVsFit * 2)));
+    const maxZoomFactor = parseMaxZoomFactor(options.maxZoomFactor, DEFAULT_MAX_ZOOM_FACTOR);
 
     return {
       fitWidth,
@@ -190,7 +236,7 @@
     currentZoom,
     direction,
     minZoom = MIN_ZOOM_FACTOR,
-    maxZoom = 8,
+    maxZoom = DEFAULT_MAX_ZOOM_FACTOR,
     stepFactor = ZOOM_STEP_FACTOR
   ) {
     if (direction === 0) return 1;
@@ -243,6 +289,7 @@
       caption,
       naturalWidth: box.width,
       naturalHeight: box.height,
+      hasIntrinsicDimensions: box.hasIntrinsic,
     };
   }
 
@@ -258,6 +305,31 @@
     return { width: attrW, height: attrH };
   }
 
+  function syncZoomWrapSizing(obj, wrap, intrinsicWidth) {
+    if (!obj || !wrap || !wrap.style) return;
+    wrap.style.maxWidth = "100%";
+    const explicitStyleWidth = String((obj.style && obj.style.width) || "").trim();
+    const pctMatch = explicitStyleWidth.match(/^([0-9]+(?:\.[0-9]+)?)%$/);
+    if (pctMatch) {
+      wrap.style.width = `${pctMatch[1]}%`;
+      if (obj.style) {
+        obj.style.width = "100%";
+      }
+      return;
+    }
+    if (wrap.dataset && wrap.dataset.doxtrPercentWidth) {
+      wrap.style.width = wrap.dataset.doxtrPercentWidth;
+      if (obj.style) {
+        obj.style.width = "100%";
+      }
+      return;
+    }
+    const pxWidth = parsePixelDimension(explicitStyleWidth) || intrinsicWidth;
+    if (pxWidth > 0 && !wrap.style.width) {
+      wrap.style.width = `min(100%, ${pxWidth}px)`;
+    }
+  }
+
   function applyObjectNaturalRatio(obj, width, height) {
     if (!obj || width <= 0 || height <= 0) return;
     if (obj.dataset) {
@@ -266,10 +338,27 @@
     }
     if (obj.style) {
       obj.style.aspectRatio = `${width} / ${height}`;
-      if (!parsePixelDimension(obj.style.width)) {
-        obj.style.width = `${width}px`;
+      obj.style.maxWidth = "100%";
+      const rawWidth = String(obj.style.width || "").trim();
+      const wrap =
+        typeof obj.closest === "function" ? obj.closest(".doxtr-media-zoom-wrap") : null;
+      const pctMatch = rawWidth.match(/^([0-9]+(?:\.[0-9]+)?)%$/);
+      if (pctMatch) {
+        if (wrap && wrap.dataset) {
+          wrap.dataset.doxtrPercentWidth = `${pctMatch[1]}%`;
+        }
+      } else if (!rawWidth) {
+        obj.style.width = `min(100%, ${width}px)`;
+      } else {
+        const pxWidth = parsePixelDimension(rawWidth);
+        if (pxWidth > 0) {
+          obj.style.width = `min(100%, ${pxWidth}px)`;
+        }
       }
       obj.style.height = "auto";
+      if (wrap) {
+        syncZoomWrapSizing(obj, wrap, width);
+      }
     }
   }
 
@@ -324,6 +413,13 @@
         : null;
     if (!dialog) return null;
 
+    if (dialog.dataset && dialog.dataset.doxtrLightboxAttached === "true") {
+      return dialog._doxtrLightboxController || null;
+    }
+    if (dialog.dataset) {
+      dialog.dataset.doxtrLightboxAttached = "true";
+    }
+
     const q = (sel) => (typeof dialog.querySelector === "function" ? dialog.querySelector(sel) : null);
     const captionEl = q("[data-doxtr-lightbox-caption]");
     const zoomOutBtn = q("[data-doxtr-lightbox-zoom-out]");
@@ -336,6 +432,13 @@
 
     if (!stageEl || !imgEl) return null;
 
+    const configuredMaxZoom = parseMaxZoomFactor(
+      options.maxZoomFactor !== undefined
+        ? options.maxZoomFactor
+        : dialog.getAttribute && dialog.getAttribute("data-doxtr-lightbox-max-zoom"),
+      DEFAULT_MAX_ZOOM_FACTOR
+    );
+
     addLightDismissFallback(dialog, rootWin);
 
     let activeSourceEl = null;
@@ -343,6 +446,16 @@
     let openerEl = null;
     let zoomFactor = 1;
     let fitState = null;
+    let wheelDeltaAccum = 0;
+    let wheelResetTimer = null;
+
+    function clearWheelAccum() {
+      wheelDeltaAccum = 0;
+      if (wheelResetTimer !== null) {
+        clearTimeout(wheelResetTimer);
+        wheelResetTimer = null;
+      }
+    }
 
     function measureStageInnerBox() {
       if (typeof options.measureStage === "function") {
@@ -368,7 +481,7 @@
 
     function updateToolbarState() {
       const minZoom = fitState ? fitState.minZoomFactor : MIN_ZOOM_FACTOR;
-      const maxZoom = fitState ? fitState.maxZoomFactor : 8;
+      const maxZoom = fitState ? fitState.maxZoomFactor : configuredMaxZoom;
       if (zoomLabelEl) {
         zoomLabelEl.textContent = formatZoomLabel(zoomFactor);
       }
@@ -383,14 +496,25 @@
       }
     }
 
-    function renderAtCurrentZoom(preserveCenter = true) {
+    function renderAtCurrentZoom(preserveCenter = true, anchor = null) {
       if (!activeInfo) return;
 
       const stageBox = measureStageInnerBox();
-      const natW = Number(imgEl.naturalWidth || 0) || activeInfo.naturalWidth;
-      const natH = Number(imgEl.naturalHeight || 0) || activeInfo.naturalHeight;
+      let natW = Number(imgEl.naturalWidth || 0) || activeInfo.naturalWidth;
+      let natH = Number(imgEl.naturalHeight || 0) || activeInfo.naturalHeight;
+      if (
+        activeInfo.isVector &&
+        activeInfo.hasIntrinsicDimensions &&
+        activeInfo.naturalWidth > 0 &&
+        activeInfo.naturalHeight > 0
+      ) {
+        natW = activeInfo.naturalWidth;
+        natH = activeInfo.naturalHeight;
+      }
+
       fitState = computeFitDimensions(natW, natH, stageBox.width, stageBox.height, {
         isVector: activeInfo.isVector,
+        maxZoomFactor: configuredMaxZoom,
       });
 
       if (!fitState) {
@@ -410,13 +534,29 @@
       const prevH = parsePixelDimension(imgEl.style && imgEl.style.height) || fitState.fitHeight;
       const stageClientW = Number(stageEl.clientWidth || stageBox.width);
       const stageClientH = Number(stageEl.clientHeight || stageBox.height);
+
+      let anchorOffsetX = stageClientW / 2;
+      let anchorOffsetY = stageClientH / 2;
+      if (
+        anchor &&
+        Number.isFinite(anchor.clientX) &&
+        Number.isFinite(anchor.clientY) &&
+        typeof stageEl.getBoundingClientRect === "function"
+      ) {
+        const sr = stageEl.getBoundingClientRect();
+        if (sr && sr.width > 0 && sr.height > 0) {
+          anchorOffsetX = Math.max(0, Math.min(stageClientW, anchor.clientX - sr.left));
+          anchorOffsetY = Math.max(0, Math.min(stageClientH, anchor.clientY - sr.top));
+        }
+      }
+
       const relX =
         preserveCenter && prevW > 0
-          ? (Number(stageEl.scrollLeft || 0) + stageClientW / 2) / prevW
+          ? (Number(stageEl.scrollLeft || 0) + anchorOffsetX) / prevW
           : 0.5;
       const relY =
         preserveCenter && prevH > 0
-          ? (Number(stageEl.scrollTop || 0) + stageClientH / 2) / prevH
+          ? (Number(stageEl.scrollTop || 0) + anchorOffsetY) / prevH
           : 0.5;
 
       zoomFactor = Math.min(fitState.maxZoomFactor, Math.max(fitState.minZoomFactor, zoomFactor));
@@ -435,8 +575,8 @@
       }
 
       if (preserveCenter && overflows) {
-        stageEl.scrollLeft = Math.max(0, relX * targetW - stageClientW / 2);
-        stageEl.scrollTop = Math.max(0, relY * targetH - stageClientH / 2);
+        stageEl.scrollLeft = Math.max(0, relX * targetW - anchorOffsetX);
+        stageEl.scrollTop = Math.max(0, relY * targetH - anchorOffsetY);
       } else if (!overflows) {
         stageEl.scrollLeft = 0;
         stageEl.scrollTop = 0;
@@ -445,12 +585,12 @@
       updateToolbarState();
     }
 
-    function applyZoomDirection(direction) {
+    function applyZoomDirection(direction, anchor = null) {
       if (!dialog.open || !activeInfo) return;
       const minZoom = fitState ? fitState.minZoomFactor : MIN_ZOOM_FACTOR;
-      const maxZoom = fitState ? fitState.maxZoomFactor : 8;
+      const maxZoom = fitState ? fitState.maxZoomFactor : configuredMaxZoom;
       zoomFactor = stepZoom(zoomFactor, direction, minZoom, maxZoom, ZOOM_STEP_FACTOR);
-      renderAtCurrentZoom(direction !== 0);
+      renderAtCurrentZoom(direction !== 0, anchor);
     }
 
     function openForElement(sourceEl) {
@@ -463,6 +603,7 @@
       activeInfo = info;
       zoomFactor = 1;
       fitState = null;
+      clearWheelAccum();
 
       if (captionEl) captionEl.textContent = info.caption;
       imgEl.setAttribute("src", info.src);
@@ -499,10 +640,10 @@
       }
     });
 
-    imgEl.addEventListener("dblclick", () => {
+    imgEl.addEventListener("dblclick", (event) => {
       if (!dialog.open) return;
       zoomFactor = Math.abs(zoomFactor - 1) < 0.01 ? 2 : 1;
-      renderAtCurrentZoom(zoomFactor !== 1);
+      renderAtCurrentZoom(zoomFactor !== 1, event);
     });
 
     if (zoomOutBtn) zoomOutBtn.addEventListener("click", () => applyZoomDirection(-1));
@@ -517,6 +658,7 @@
       fitState = null;
       zoomFactor = 1;
       openerEl = null;
+      clearWheelAccum();
       if (imgEl.style) {
         imgEl.style.width = "";
         imgEl.style.height = "";
@@ -557,13 +699,43 @@
     stageEl.addEventListener("pointerup", endPan);
     stageEl.addEventListener("pointercancel", endPan);
 
-    // Ctrl/Meta + scroll wheel zoom while inside the viewer stage
+    // Mouse wheel (plain or Ctrl/Meta+wheel) zooms inside the viewer stage
     stageEl.addEventListener(
       "wheel",
       (event) => {
-        if (!dialog.open || !(event.ctrlKey || event.metaKey)) return;
+        const dy = Number(event && event.deltaY);
+        if (!dialog.open || !dy) return;
         event.preventDefault();
-        applyZoomDirection(event.deltaY < 0 ? 1 : -1);
+        const anchor =
+          Number.isFinite(event.clientX) && Number.isFinite(event.clientY)
+            ? { clientX: event.clientX, clientY: event.clientY }
+            : null;
+        const deltaMode = Number(event.deltaMode || 0);
+        const threshold = event.ctrlKey || event.metaKey ? WHEEL_CTRL_ACCUM_THRESHOLD : WHEEL_ACCUM_THRESHOLD;
+
+        if (deltaMode !== 0 || Math.abs(dy) >= threshold) {
+          clearWheelAccum();
+          applyZoomDirection(dy < 0 ? 1 : -1, anchor);
+          return;
+        }
+
+        if (wheelDeltaAccum !== 0 && Math.sign(wheelDeltaAccum) !== Math.sign(dy)) {
+          wheelDeltaAccum = 0;
+        }
+        wheelDeltaAccum += dy;
+        if (wheelResetTimer !== null) {
+          clearTimeout(wheelResetTimer);
+        }
+        wheelResetTimer = setTimeout(() => {
+          wheelDeltaAccum = 0;
+          wheelResetTimer = null;
+        }, 200);
+
+        if (Math.abs(wheelDeltaAccum) >= threshold) {
+          const dir = wheelDeltaAccum < 0 ? 1 : -1;
+          clearWheelAccum();
+          applyZoomDirection(dir, anchor);
+        }
       },
       { passive: false }
     );
@@ -678,7 +850,6 @@
       if (obj.dataset && obj.dataset.doxtrLightboxWired === "true") return;
       if (obj.dataset) obj.dataset.doxtrLightboxWired = "true";
       obj.setAttribute("data-doxtr-zoomable", "true");
-      normalizeObjectSizing(obj);
 
       let wrap = typeof obj.closest === "function" ? obj.closest(".doxtr-media-zoom-wrap") : null;
       if (!wrap && obj.parentNode && typeof rootDocument.createElement === "function") {
@@ -690,6 +861,8 @@
         obj.parentNode.insertBefore(wrap, obj);
         wrap.appendChild(obj);
       }
+
+      normalizeObjectSizing(obj);
 
       let btn = wrap && typeof wrap.querySelector === "function" ? wrap.querySelector(".doxtr-media-zoom-btn") : null;
       if (wrap && !btn && typeof rootDocument.createElement === "function") {
@@ -736,7 +909,7 @@
 
     scanArticleMedia();
 
-    return {
+    const controller = {
       open: openForElement,
       close: closeDialog,
       zoomIn: () => applyZoomDirection(1),
@@ -744,11 +917,16 @@
       resetZoom: () => applyZoomDirection(0),
       scan: scanArticleMedia,
       getZoomFactor: () => zoomFactor,
+      getMaxZoomFactor: () => configuredMaxZoom,
     };
+    dialog._doxtrLightboxController = controller;
+    return controller;
   }
 
   return {
+    DEFAULT_MAX_ZOOM_FACTOR,
     parsePixelDimension,
+    parseMaxZoomFactor,
     extractInlineDimensions,
     isImageUrl,
     isSvgObject,
@@ -757,6 +935,7 @@
     stepZoom,
     formatZoomLabel,
     resolveMediaInfo,
+    applyObjectNaturalRatio,
     normalizeObjectSizing,
     attachLightbox,
   };

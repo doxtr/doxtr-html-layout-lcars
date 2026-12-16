@@ -195,7 +195,7 @@ html_theme_options = {"enable_red_alert": False, "lcars_bezel": False}
 def test_lcars_sidebar_nav_split_default_and_tree_override(tmp_path: Path) -> None:
     import doxtr_html_layout_lcars
 
-    assert doxtr_html_layout_lcars.__version__ == "0.2.3"
+    assert doxtr_html_layout_lcars.__version__ == "0.2.4"
 
     def _create_lcars_site(name: str, conf_extra: str) -> tuple[Path, Path]:
         src = tmp_path / f"{name}_src"
@@ -475,3 +475,25 @@ project = "Collapsed Footer Pill Spec"
         cap_cls="doxtr-lcars-bottom-cap-left",
         cap_bg="var(--dd-secondary)",
     )
+
+
+def test_lcars_single_lightbox_max_zoom_and_styling(tmp_path: Path) -> None:
+    src = tmp_path / "lb_src"
+    out = tmp_path / "lb_out"
+    src.mkdir()
+    (src / "conf.py").write_text(
+        'extensions = ["doxtr_html_layout_lcars"]\nhtml_theme = "doxtr_lcars"\nproject = "LCARS LB"\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text("Home\n====\n\nBody.\n", encoding="utf-8")
+
+    _build_sphinx(src, out)
+    html = (out / "index.html").read_text(encoding="utf-8")
+    lcars_css = (out / "_static" / "doxtr-lcars.css").read_text(encoding="utf-8")
+
+    assert html.count('id="doxtr-lightbox"') == 1
+    assert html.count("doxtr-lightbox.js") == 1
+    assert 'data-doxtr-lightbox-max-zoom="800"' in html
+    assert "doxtr-lcars-lightbox" in html
+    assert "dialog.doxtr-lcars-lightbox" in lcars_css
+

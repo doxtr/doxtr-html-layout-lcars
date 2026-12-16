@@ -1013,6 +1013,19 @@
     backdrop-filter: blur(6px);
   }
 
+  dialog.doxtr-lcars-lightbox {
+    border: 2px solid var(--dd-primary);
+    border-radius: 18px;
+  }
+
+  dialog.doxtr-lcars-lightbox .doxtr-lightbox-toolbar {
+    border-bottom: 1px solid color-mix(in oklab, var(--dd-primary) 45%, var(--dd-border));
+  }
+
+  dialog.doxtr-lcars-lightbox .doxtr-lightbox-btn {
+    border-radius: 999px;
+  }
+
   .doxtr-search-dialog-card {
     background-color: var(--dd-surface);
     border: 2px solid var(--dd-primary);
