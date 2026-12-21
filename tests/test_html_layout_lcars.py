@@ -179,7 +179,7 @@ def test_lcars_can_disable_red_alert_and_use_short_alias(tmp_path: Path) -> None
 extensions = ["doxtr_html_layout_lcars"]
 html_theme = "lcars"
 project = "Calm LCARS"
-html_theme_options = {"enable_red_alert": False, "lcars_bezel": False}
+html_theme_options = {"doxtr_theme_lcars_enable_red_alert": False, "doxtr_theme_lcars_bezel": False, "doxtr_theme_lcars_palette": "picard"}
 """,
         encoding="utf-8",
     )
@@ -189,13 +189,14 @@ html_theme_options = {"enable_red_alert": False, "lcars_bezel": False}
     html = (out / "index.html").read_text(encoding="utf-8")
     assert "data-doxtr-lcars-alert-toggle" not in html
     assert 'data-lcars-bezel="false"' in html
+    assert 'data-lcars-palette="picard"' in html
     assert 'data-lcars-red-alert="false"' in html
 
 
 def test_lcars_sidebar_nav_split_default_and_tree_override(tmp_path: Path) -> None:
     import doxtr_html_layout_lcars
 
-    assert doxtr_html_layout_lcars.__version__ == "0.2.4"
+    assert doxtr_html_layout_lcars.__version__ == "0.3.0"
 
     def _create_lcars_site(name: str, conf_extra: str) -> tuple[Path, Path]:
         src = tmp_path / f"{name}_src"
